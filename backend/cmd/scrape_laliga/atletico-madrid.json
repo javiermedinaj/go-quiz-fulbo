@@ -1,4 +1,5 @@
 {
+  "team": "atletico-madrid",
   "players": [
     {
       "id": "844637",
@@ -116,19 +117,6 @@
       "market_value": "18,00 mill. €",
       "flag_url": "https://tmssl.akamaized.net//images/flagge/verysmall/50.png?lm=1520611569",
       "photo_url": "https://img.a.transfermarkt.technology/portrait/medium/125781-1719928503.jpg?lm=1"
-    },
-    {
-      "id": "576024",
-      "name": "Julián Alvarez",
-      "number": "19",
-      "age": "25",
-      "nationalities": [
-        "Argentina"
-      ],
-      "contract": "30/06/2030",
-      "market_value": "100,00 mill. €",
-      "flag_url": "https://tmssl.akamaized.net//images/flagge/verysmall/9.png?lm=1520611569",
-      "photo_url": "https://img.a.transfermarkt.technology/portrait/medium/576024-1684920938.jpg?lm=1"
     },
     {
       "id": "488362",
@@ -298,7 +286,19 @@
       "market_value": "25,00 mill. €",
       "flag_url": "https://tmssl.akamaized.net//images/flagge/verysmall/157.png?lm=1520611569",
       "photo_url": "https://img.a.transfermarkt.technology/portrait/medium/282411-1684159821.jpg?lm=1"
+    },
+    {
+      "id": "576024",
+      "name": "Julián Alvarez",
+      "number": "19",
+      "age": "25",
+      "nationalities": [
+        "Argentina"
+      ],
+      "contract": "30/06/2030",
+      "market_value": "100,00 mill. €",
+      "flag_url": "https://tmssl.akamaized.net//images/flagge/verysmall/9.png?lm=1520611569",
+      "photo_url": "https://img.a.transfermarkt.technology/portrait/medium/576024-1684920938.jpg?lm=1"
     }
-  ],
-  "team": "atletico-madrid"
+  ]
 }

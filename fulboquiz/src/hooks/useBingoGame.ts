@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiService } from '../services/apiService';
 import type { Player } from '../services/apiService';
 
@@ -8,12 +8,18 @@ export interface BingoCategory {
   checkFunction: (player: Player) => boolean;
   filled: boolean;
   playerName?: string;
+  status?: 'idle' | 'correct' | 'wrong';
 }
 
 export interface GameError {
   playerName: string;
   attemptedCategory: string;
   correctCategories: string[];
+}
+
+export interface BingoFeedback {
+  type: 'success' | 'error';
+  message: string;
 }
 
 export const useBingoGame = () => {
@@ -30,6 +36,8 @@ export const useBingoGame = () => {
   const [playerQueue, setPlayerQueue] = useState<Player[]>([]);
   const [queueIndex, setQueueIndex] = useState(0);
   const [gameErrors, setGameErrors] = useState<GameError[]>([]);
+  const [feedback, setFeedback] = useState<BingoFeedback | null>(null);
+  const errorResetTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Helper to parse age from strings like "06/02/1995 (30)" or plain "22"
   const parseAge = useCallback((ageStr?: string): number => {
@@ -140,7 +148,10 @@ export const useBingoGame = () => {
       }
     ];
 
-    return categories;
+    return categories.map(category => ({
+      ...category,
+      status: 'idle' as const
+    }));
   }, [nationalityMatches, parseAge]);
 
   // Load players
@@ -183,10 +194,16 @@ export const useBingoGame = () => {
     } else {
       loadPlayers();
     }
+    setFeedback(null);
   }, [queueIndex, playerQueue, loadPlayers]);
 
   // Start game
   const startGame = useCallback(() => {
+    if (errorResetTimeout.current) {
+      clearTimeout(errorResetTimeout.current);
+      errorResetTimeout.current = null;
+    }
+    setFeedback(null);
     setGameStarted(true);
     setTimeLeft(60);
     setScore(0);
@@ -204,59 +221,77 @@ export const useBingoGame = () => {
     const clickedCategory = bingoBoard.find(cat => cat.id === categoryId);
     if (!clickedCategory || clickedCategory.filled) return;
 
-    let finalBoard = bingoBoard.slice();
-    let filledCount = 0;
+    const isCorrect = clickedCategory.checkFunction(currentPlayer);
 
-    const target = bingoBoard.find(cat => cat.id === categoryId);
-    if (target && !target.filled) {
-      const isCorrect = target.checkFunction(currentPlayer);
+    if (isCorrect) {
+      const updatedBoard: BingoCategory[] = bingoBoard.map(cat =>
+        cat.id === categoryId
+          ? { ...cat, filled: true, playerName: currentPlayer.name, status: 'correct' as const }
+          : cat
+      );
 
-      if (isCorrect) {
-        finalBoard = bingoBoard.map(cat => {
-          if (!cat.filled && cat.checkFunction(currentPlayer)) {
-            filledCount += 1;
-            return { ...cat, filled: true, playerName: currentPlayer.name };
-          }
-          return cat;
-        });
+      setBingoBoard(updatedBoard);
+      setCorrectPlacements(prev => prev + 1);
+      setScore(prev => prev + 10);
+      setFeedback({
+        type: 'success',
+        message: `${currentPlayer.name} encaja en ${clickedCategory.title}`
+      });
 
-        setCorrectPlacements(prev => prev + filledCount);
-        setScore(prev => prev + 10 * filledCount);
+      const boardCompleted = updatedBoard.every(cat => cat.filled);
+      if (boardCompleted) {
+        setGameFinished(true);
+        setFeedback(null);
       } else {
-        finalBoard = bingoBoard.map(cat => {
-          if (cat.id === categoryId) {
-            return { ...cat, filled: true, playerName: currentPlayer.name };
-          }
-          return cat;
-        });
-
-        setWrongPlacements(prev => prev + 1);
-        setScore(prev => Math.max(0, prev - 5));
-
-        const correctCategories = bingoBoard
-          .filter(cat => cat.checkFunction(currentPlayer))
-          .map(cat => cat.title);
-
-        const error: GameError = {
-          playerName: currentPlayer.name,
-          attemptedCategory: clickedCategory.title,
-          correctCategories: correctCategories.length > 0 ? correctCategories : [
-            ...(currentPlayer.nationality ? [`Nacionalidad: ${currentPlayer.nationality}`] : []),
-            ...(currentPlayer.team ? [`Equipo: ${currentPlayer.team}`] : []),
-            ...(currentPlayer.age ? [`Edad: ${currentPlayer.age}`] : [])
-          ]
-        };
-
-        setGameErrors(prev => [...prev, error]);
+        nextPlayer();
       }
+
+      return;
     }
 
-    setBingoBoard(finalBoard);
-    nextPlayer();
+    const updatedBoard: BingoCategory[] = bingoBoard.map(cat =>
+      cat.id === categoryId
+        ? { ...cat, status: 'wrong' as const }
+        : cat
+    );
 
-    if (finalBoard.every(cat => cat.filled)) {
-      setGameFinished(true);
+    setBingoBoard(updatedBoard);
+    setWrongPlacements(prev => prev + 1);
+    setScore(prev => Math.max(0, prev - 5));
+
+    const correctCategories = bingoBoard
+      .filter(cat => cat.checkFunction(currentPlayer))
+      .map(cat => cat.title);
+
+    const error: GameError = {
+      playerName: currentPlayer.name,
+      attemptedCategory: clickedCategory.title,
+      correctCategories: correctCategories.length > 0 ? correctCategories : [
+        ...(currentPlayer.nationality ? [`Nacionalidad: ${currentPlayer.nationality}`] : []),
+        ...(currentPlayer.team ? [`Equipo: ${currentPlayer.team}`] : []),
+        ...(currentPlayer.age ? [`Edad: ${currentPlayer.age}`] : [])
+      ]
+    };
+
+    setGameErrors(prev => [...prev, error]);
+    setFeedback({
+      type: 'error',
+      message: `${currentPlayer.name} no coincide con ${clickedCategory.title}`
+    });
+
+    if (errorResetTimeout.current) {
+      clearTimeout(errorResetTimeout.current);
     }
+    errorResetTimeout.current = setTimeout(() => {
+      setBingoBoard(prev =>
+        prev.map(cat =>
+          cat.id === categoryId && !cat.filled
+            ? { ...cat, status: 'idle' as const }
+            : cat
+        )
+      );
+      errorResetTimeout.current = null;
+    }, 1200);
   }, [gameStarted, gameFinished, currentPlayer, bingoBoard, nextPlayer]);
 
   // Skip player
@@ -264,6 +299,14 @@ export const useBingoGame = () => {
     if (!gameStarted || gameFinished) return;
     nextPlayer();
   }, [gameStarted, gameFinished, nextPlayer]);
+
+  useEffect(() => {
+    return () => {
+      if (errorResetTimeout.current) {
+        clearTimeout(errorResetTimeout.current);
+      }
+    };
+  }, []);
 
   // Timer effect
   useEffect(() => {
@@ -298,6 +341,7 @@ export const useBingoGame = () => {
     wrongPlacements,
     loading,
     gameErrors,
+    feedback,
     
     // Actions
     startGame,

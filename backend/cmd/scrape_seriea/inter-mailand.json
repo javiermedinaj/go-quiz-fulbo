@@ -1,4 +1,5 @@
 {
+  "team": "inter-mailand",
   "players": [
     {
       "id": "70580",
@@ -337,7 +338,19 @@
       "market_value": "35,00 mill. €",
       "flag_url": "https://tmssl.akamaized.net//images/flagge/verysmall/75.png?lm=1520611569",
       "photo_url": "https://img.a.transfermarkt.technology/portrait/medium/394300-1730126974.jpg?lm=1"
+    },
+    {
+      "id": "284730",
+      "name": "Manuel Akanji",
+      "number": "25",
+      "age": "30",
+      "nationalities": [
+        "Switzerland"
+      ],
+      "contract": "30.06.2027",
+      "market_value": "€28.00m",
+      "flag_url": "https://tmssl.akamaized.net//images/flagge/verysmall/148.png?lm=1520611569",
+      "photo_url": "https://img.a.transfermarkt.technology/portrait/medium/284730-1684165752.jpg?lm=1"
     }
-  ],
-  "team": "inter-mailand"
+  ]
 }

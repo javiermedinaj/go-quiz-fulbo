@@ -1,16 +1,23 @@
 import React from 'react';
 import type { Player } from '../../services/apiService';
 
+interface FeedbackMessage {
+  type: 'success' | 'error';
+  message: string;
+}
+
 interface CurrentPlayerProps {
   player: Player;
   onSkip: () => void;
   disabled?: boolean;
+  feedback?: FeedbackMessage | null;
 }
 
 const CurrentPlayer: React.FC<CurrentPlayerProps> = ({ 
   player, 
   onSkip, 
-  disabled = false 
+  disabled = false,
+  feedback = null
 }) => {
   return (
     <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-6 text-center sticky top-8">
@@ -33,6 +40,18 @@ const CurrentPlayer: React.FC<CurrentPlayerProps> = ({
         </h3>
       </div>
       
+      {feedback && (
+        <div
+          className={`w-full px-3 py-2 rounded-lg text-sm border mb-4 ${
+            feedback.type === 'success'
+              ? 'bg-emerald-500/10 border-emerald-400 text-emerald-100'
+              : 'bg-red-500/10 border-red-400 text-red-100'
+          }`}
+        >
+          {feedback.message}
+        </div>
+      )}
+
       <button 
         onClick={onSkip}
         disabled={disabled}

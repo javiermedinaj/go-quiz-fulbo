@@ -5,6 +5,7 @@ interface BingoCategory {
   title: string;
   filled: boolean;
   playerName?: string;
+  status?: 'idle' | 'correct' | 'wrong';
 }
 
 interface BingoBoardProps {
@@ -30,9 +31,11 @@ const BingoBoard: React.FC<BingoBoardProps> = ({
             onClick={() => onCategoryClick(category.id)}
             disabled={category.filled || disabled}
             className={`p-4 rounded-xl border-2 transition-all duration-200 text-center min-h-[100px] flex flex-col justify-center ${
-              category.filled
-                ? 'bg-green-600 border-green-500 text-white cursor-default'
-                : 'bg-white/5 hover:bg-white/10 border-white/20 hover:border-white/30 text-white hover:scale-105 cursor-pointer'
+              category.status === 'wrong'
+                ? 'bg-red-500/10 border-red-400 text-red-100 animate-pulse'
+                : category.filled
+                  ? 'bg-emerald-600 border-emerald-500 text-white cursor-default'
+                  : 'bg-white/5 hover:bg-white/10 border-white/20 hover:border-white/30 text-white hover:scale-105 cursor-pointer'
             } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             <div className="font-semibold text-sm mb-1">

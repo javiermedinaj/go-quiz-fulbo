@@ -11,8 +11,8 @@ import (
 )
 
 func main() {
-	start := flag.Int("start", 720, "start id")
-	end := flag.Int("end", 730, "end id (inclusive)")
+	start := flag.Int("start", 731, "start id")
+	end := flag.Int("end", 850, "end id (inclusive)")
 	outDir := flag.String("out", "data/remote_bingo", "output directory (relative to current working dir or absolute)")
 	flag.Parse()
 

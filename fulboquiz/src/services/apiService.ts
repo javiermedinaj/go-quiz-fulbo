@@ -312,6 +312,35 @@ class ApiService {
     }
   }
 
+  // Estadísticas de ligas
+  async getAnnualTable(league: string): Promise<any> {
+    try {
+      const response = await fetch(`${ApiService.BASE_URL}/api/stats/${league}/anual`);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error('Error fetching annual table:', error);
+      throw error;
+    }
+  }
+
+  async getTopScorers(league: string, limit: number = 50): Promise<any> {
+    try {
+      const response = await fetch(`${ApiService.BASE_URL}/api/stats/${league}/goalscorer?limit=${limit}`);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error('Error fetching top scorers:', error);
+      throw error;
+    }
+  }
+
   async getPlayersByNationality(nationality: string, excludePlayer?: Player): Promise<Player[]> {
     try {
       const allPlayers = await this.getAllPlayers();

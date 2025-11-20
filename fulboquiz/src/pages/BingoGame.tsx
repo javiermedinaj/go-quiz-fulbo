@@ -21,6 +21,7 @@ const BingoGame: React.FC = () => {
     wrongPlacements,
     loading,
     gameErrors,
+    feedback,
     
 
     startGame,
@@ -48,7 +49,7 @@ const BingoGame: React.FC = () => {
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
             <div>
               <h1 className="text-2xl md:text-3xl font-bold text-white mb-2">
-                ⚽ Futbol Bingo
+                Bingo
               </h1>
               <p className="text-white/70">
                 Coloca a los jugadores en las categorías correctas del tablero
@@ -84,6 +85,7 @@ const BingoGame: React.FC = () => {
                   player={currentPlayer}
                   onSkip={skipPlayer}
                   disabled={gameFinished}
+                  feedback={feedback}
                 />
               )}
             </div>
