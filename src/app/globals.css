@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  --color-pitch-base: #070c0a;
+  --color-pitch-surface: #0e1713;
+  --color-pitch-elevated: #14221c;
+  --color-emerald-brand: #10b981;
+  --color-emerald-bright: #34d399;
+  --color-primary: #10b981;
+  --color-gold-accent: #f59e0b;
+  --font-display: var(--font-display), "Space Grotesk", system-ui, sans-serif;
+  --font-sans: var(--font-body), "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+:root {
+  --bg-base: #070c0a;
+  --bg-surface: #0e1713;
+  --bg-elevated: #14221c;
+  --border-subtle: rgba(214, 236, 224, 0.09);
+  --text-primary: #eef5f0;
+  --text-muted: #93a89d;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+}
+
+body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.delay-100 { animation-delay: 100ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
+}
+
+.pitch-lines {
+  background-image:
+    linear-gradient(to right, rgba(16, 185, 129, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.06) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.surface-card {
+  background: linear-gradient(160deg, rgba(18, 30, 24, 0.92), rgba(10, 17, 14, 0.95));
+  border: 1px solid var(--border-subtle);
+}
+
+.surface-card:hover {
+  border-color: rgba(52, 211, 153, 0.35);
+}

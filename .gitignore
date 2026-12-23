@@ -15,6 +15,11 @@ fulboquiz/dist/
 .vite/
 *.tsbuildinfo
 
+# Next.js
+.next/
+out/
+next-env.d.ts
+
 # Bun específico
 bun.lockb
 .bun/

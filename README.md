@@ -1,91 +1,55 @@
 # Fulbo Quiz (`go-quiz-fulbo`)
 
-Aplicación full-stack de trivias y minijuegos de fútbol con datos de las 5 grandes ligas europeas (Premier League, La Liga, Bundesliga, Serie A y Ligue 1), además de estadísticas de Liga Argentina, Brasileirao y Copa Libertadores.
+Aplicación unificada de trivias y minijuegos de fútbol construida con **Next.js 16.5 (Turbopack)** y **Route Handlers nativos en Go (`route.go`)** con datos embebidos (`//go:embed`), lista para desplegarse en un **único proyecto de Vercel** sin necesidad de servidores separados.
 
-## Estructura del proyecto
+## Arquitectura actual (raíz del repo)
 
-- **`backend/`** — API REST en Go (`gin`) + scrapers + datos JSON (`scrape_*`).
-- **`fulboquiz/`** — Frontend en React 19 + TypeScript + Vite + Tailwind CSS v4.
+- **`src/app/`** — Páginas Next.js App Router:
+  - `/` — Home rediseñada con bento grid y todos los modos desbloqueados
+  - `/bingo-game` — Futbol Bingo
+  - `/nationality-quiz` — Nacionalidad
+  - `/age-quiz` — Adivina la edad
+  - `/stats-quiz` — Estadísticas (tablas y goleadores)
+  - `/questions` — Preguntas cronometradas
+  - `/b2b-game` — Box2Box
+- **`src/app/api/**/route.go`** — API REST nativa en Go (`experimental.goRoutes: true`):
+  - `GET /api/health`
+  - `GET /api/list/[league]`
+  - `GET /api/get/[league]/[team]`
+  - `GET /api/players/random?count=N&league=X`
+  - `GET /api/quiz/questions?count=N`
+  - `GET /api/stats/[league]/anual`
+  - `GET /api/stats/[league]/goalscorer?limit=N`
+  - `GET /api/b2b/game/random`
+  - `GET /api/b2b/game/[id]`
+  - `GET /api/b2b/players`
+- **`internal/data/`** — Capa de datos Go con `//go:embed json` (~2.4 MB embebidos en el binario, cero errores de ruta en serverless).
+- **`backend/`** — Código legacy de scrapers y servidor Gin original (útil si querés volver a correr los scrapers para actualizar los JSON).
+- **`fulboquiz/`** — Frontend Vite legacy conservado temporalmente como referencia.
 
-## Modos de juego (Frontend)
+## Requisitos locales
 
-- **Futbol Bingo** (`/bingo-game`)
-- **Nacionalidad** (`/nationality-quiz`)
-- **Adivina la edad** (`/age-quiz`)
-- **Estadísticas** (`/stats-quiz`)
-- **Preguntas** (`/questions`)
-- **Box2Box** (`/b2b-game`)
-- **Dashboard Admin** (`/login`, `/dashboard`)
-
-## Requisitos
-
-- Go `1.24+`
-- Node.js `20+` y npm
+- Node.js `20+`
+- Go `1.24+` (para compilar los `route.go` en `next dev` / `next build`)
 
 ## Ejecución local
 
-### 1. Backend
-
 ```bash
-cd backend
-go mod tidy
-go run ./cmd/api
-```
-
-Variables de entorno opcionales:
-
-| Variable | Default | Descripción |
-|---|---|---|
-| `PORT` | `8080` | Puerto HTTP del servidor |
-| `GIN_MODE` | `debug` | `debug` o `release` |
-| `CORS_ORIGIN` | `*` | Origen(es) permitidos separados por coma |
-| `ADMIN_USERNAME` | `admin` | Usuario del dashboard admin |
-| `ADMIN_PASSWORD` | `1234` | Contraseña del dashboard (cambiar en producción) |
-| `AUTH_TOKEN` | `dummy-token-12345` | Token de sesión (cambiar en producción) |
-
-### 2. Frontend
-
-```bash
-cd fulboquiz
 npm install
 npm run dev
 ```
 
-Para apuntar a otra URL de API, configurá `VITE_API_BASE_URL` en `.env` (por defecto `http://localhost:8080`).
-
-## Endpoints principales
-
-- `GET /health` — Health check del servidor
-- `GET /` — Información de la API y ligas disponibles
-- `GET /api/list/:league` — Lista de equipos de una liga
-- `GET /api/get/:league/:team` — Datos y plantilla de un equipo
-- `GET /api/quiz/questions?count=N` — Preguntas aleatorias del quiz
-- `GET /api/stats/:league/anual` — Tabla de posiciones / tabla anual
-- `GET /api/stats/:league/goalscorer?limit=N` — Goleadores
-- `GET /api/b2b/game/random` — Juego Box2Box aleatorio
-- `GET /api/b2b/game/:id` — Juego Box2Box por ID
-- `GET /api/b2b/players` — Jugadores para Box2Box
-- `POST /api/auth/login` — Autenticación de administrador
-- `/api/dashboard/*` — CRUD de jugadores y juegos Box2Box (requiere `Bearer <token>`)
-
-## Tests y build
+Build de producción y tests de datos Go:
 
 ```bash
-# Backend
-cd backend
 go test ./...
-go build ./...
-
-# Frontend
-cd fulboquiz
 npm run build
+npm run start
 ```
 
-## Docker
+## Deploy en Vercel
 
-Desde la raíz del repositorio:
-
-```bash
-docker build -t go-quiz-fulbo .
-docker run -p 8080:8080 -e ADMIN_PASSWORD=tu-password-seguro go-quiz-fulbo
-```
+Al importar el repositorio en Vercel:
+- **Root Directory:** raíz del repo (`./`) — ya no hace falta apuntar a `fulboquiz/` ni usar Render.
+- **Framework Preset:** Next.js (detectado automáticamente).
+- **Nota sobre el Dashboard Admin:** los endpoints CRUD del backend viejo escribían archivos `.json` al disco local. En Vercel Serverless el filesystem es efímero, por lo que para persistir ediciones desde un panel admin en producción se recomienda sumar una base de datos externa (por ejemplo Vercel Postgres / Neon / Supabase).
