@@ -1,5 +1,5 @@
 # Usar la imagen oficial de Go
-FROM golang:1.21-alpine AS builder
+FROM golang:1.24-alpine AS builder
 
 # Instalar git (necesario para algunas dependencias)
 RUN apk add --no-cache git

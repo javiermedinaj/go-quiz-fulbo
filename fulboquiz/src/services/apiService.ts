@@ -1,3 +1,5 @@
+import { apiConfig } from '../config/api';
+
 interface Player {
   name: string;
   team: string;
@@ -27,7 +29,16 @@ interface BackendResponse {
 }
 
 class ApiService {
-  private static readonly BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+  private static readonly BASE_URL = apiConfig.baseUrl;
+
+  private static shuffleArray<T>(items: T[]): T[] {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
   // Helper function to extract age from format "06/02/1995 (30)"
   private static extractAge(ageString: string): number | null {
     if (!ageString) return null;
@@ -158,42 +169,33 @@ class ApiService {
       throw new Error(`Liga no soportada: ${league}`);
     }
 
-    const allTeamPlayers: Player[] = [];
-    
-    for (const teamFile of teamFiles) {
-      try {
-        const players = await this.getTeamData(leagueKey, teamFile);
-        allTeamPlayers.push(...players);
-      } catch (error) {
+    const requests = teamFiles.map((teamFile) =>
+      this.getTeamData(leagueKey, teamFile).catch((error) => {
         console.error(`Error fetching ${leagueKey}/${teamFile}:`, error);
-        // Continue with other teams
-      }
-    }
-    
-    return allTeamPlayers;
+        return [] as Player[];
+      })
+    );
+    const results = await Promise.all(requests);
+    return results.flat();
   }
 
-  // Get all players from all leagues
+  // Get all players from all leagues (concurrent fetches instead of ~96 sequential requests)
   async getAllPlayers(): Promise<Player[]> {
     const leagues = Object.keys(this.teamFiles) as (keyof typeof this.teamFiles)[];
-    const allPlayers: Player[] = [];
-    
     try {
+      const requests: Promise<Player[]>[] = [];
       for (const league of leagues) {
-        const teamFiles = this.teamFiles[league];
-        
-        for (const teamFile of teamFiles) {
-          try {
-            const teamPlayers = await this.getTeamData(league, teamFile);
-            allPlayers.push(...teamPlayers);
-          } catch (error) {
-            console.error(`Error fetching ${league}/${teamFile}:`, error);
-            // Continue with other teams even if one fails
-          }
+        for (const teamFile of this.teamFiles[league]) {
+          requests.push(
+            this.getTeamData(league, teamFile).catch((error) => {
+              console.error(`Error fetching ${league}/${teamFile}:`, error);
+              return [] as Player[];
+            })
+          );
         }
       }
-      
-      return allPlayers;
+      const results = await Promise.all(requests);
+      return results.flat();
     } catch (error) {
       console.error('Error getting all players:', error);
       return [];
@@ -214,19 +216,18 @@ class ApiService {
         { league: 'ligue1', teams: ['pars-saint-germain-fc.json', 'olympique-de-marsella.json'] }
       ];
 
-      const allPlayers: Player[] = [];
-      
+      const requests: Promise<Player[]>[] = [];
       for (const leagueData of selectedTeams) {
         for (const teamFile of leagueData.teams) {
-          try {
-            const teamPlayers = await this.getTeamData(leagueData.league, teamFile);
-            allPlayers.push(...teamPlayers);
-          } catch (error) {
-            console.error(`Error fetching ${leagueData.league}/${teamFile}:`, error);
-            // Continue with other teams
-          }
+          requests.push(
+            this.getTeamData(leagueData.league, teamFile).catch((error) => {
+              console.error(`Error fetching ${leagueData.league}/${teamFile}:`, error);
+              return [] as Player[];
+            })
+          );
         }
       }
+      const allPlayers: Player[] = (await Promise.all(requests)).flat();
 
       if (allPlayers.length === 0) {
         throw new Error('No se pudieron cargar jugadores');
@@ -279,7 +280,7 @@ class ApiService {
       
       Object.values(categorizedPlayers).forEach(categoryPlayers => {
         if (categoryPlayers.length > 0 && selectedPlayers.length < maxPlayers) {
-          const shuffled = categoryPlayers.sort(() => 0.5 - Math.random());
+          const shuffled = ApiService.shuffleArray(categoryPlayers);
           const toAdd = shuffled.slice(0, Math.min(playersPerCategory, categoryPlayers.length));
           
           // Evitar duplicados
@@ -297,13 +298,13 @@ class ApiService {
           !selectedPlayers.some(p => p.name === player.name && p.team === player.team)
         );
         
-        const shuffledRemaining = remaining.sort(() => 0.5 - Math.random());
+        const shuffledRemaining = ApiService.shuffleArray(remaining);
         const needed = maxPlayers - selectedPlayers.length;
         selectedPlayers.push(...shuffledRemaining.slice(0, needed));
       }
 
       // Mezclar el array final
-      const finalPlayers = selectedPlayers.sort(() => 0.5 - Math.random());
+      const finalPlayers = ApiService.shuffleArray(selectedPlayers);
       
       return finalPlayers;
     } catch (error) {

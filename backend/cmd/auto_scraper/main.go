@@ -272,7 +272,7 @@ func showStatus(configFile string) {
 	for i, job := range config.Jobs {
 		fmt.Printf("Liga: %s\n", job.League)
 		fmt.Printf("  Estado: %s\n", getJobStatus(job.Enabled))
-		fmt.Printf("  URL: %s\n", job.Interval)
+		fmt.Printf("  URL: %s\n", job.URL)
 		fmt.Printf("  Intervalo: %d horas\n", job.Interval)
 
 		if job.LastRun != "" {

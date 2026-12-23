@@ -34,7 +34,7 @@ WORKDIR /root/
 COPY --from=builder /app/main .
 
 # Crear estructura de directorios para los archivos JSON
-RUN mkdir -p cmd/scrape_bundesliga cmd/scrape_laliga cmd/scrape_ligue1 cmd/scrape_premier cmd/scrape_seriea
+RUN mkdir -p cmd/scrape_bundesliga cmd/scrape_laliga cmd/scrape_ligue1 cmd/scrape_premier cmd/scrape_seriea cmd/scrape_questions/data cmd/scrape_b2b/data cmd/scrape_promiedos/data/leagues
 
 # Copiar los archivos JSON de datos
 COPY --from=builder /app/*.json ./
@@ -43,6 +43,9 @@ COPY --from=builder /app/cmd/scrape_laliga/*.json ./cmd/scrape_laliga/
 COPY --from=builder /app/cmd/scrape_ligue1/*.json ./cmd/scrape_ligue1/
 COPY --from=builder /app/cmd/scrape_premier/*.json ./cmd/scrape_premier/
 COPY --from=builder /app/cmd/scrape_seriea/*.json ./cmd/scrape_seriea/
+COPY --from=builder /app/cmd/scrape_questions/data/ ./cmd/scrape_questions/data/
+COPY --from=builder /app/cmd/scrape_b2b/data/ ./cmd/scrape_b2b/data/
+COPY --from=builder /app/cmd/scrape_promiedos/data/leagues/ ./cmd/scrape_promiedos/data/leagues/
 
 # Exponer el puerto
 EXPOSE 8080

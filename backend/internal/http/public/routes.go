@@ -3,11 +3,14 @@ package public
 import (
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -22,8 +25,62 @@ type RootInfo struct {
 	Leagues     map[string]string `json:"leagues"`
 }
 
-func Register(router *gin.Engine, repo *players.Repository, leagueNames map[string]string, questionCandidates []string) {
-	registerB2B(router)
+type questionsCache struct {
+	mu        sync.RWMutex
+	path      string
+	modTime   time.Time
+	questions []json.RawMessage
+}
+
+func (qc *questionsCache) load(candidates []string) ([]json.RawMessage, error) {
+	path := resolveQuestionsFile(candidates)
+	if path == "" {
+		return nil, os.ErrNotExist
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+
+	qc.mu.RLock()
+	if qc.path == path && qc.modTime.Equal(info.ModTime()) && qc.questions != nil {
+		data := qc.questions
+		qc.mu.RUnlock()
+		return data, nil
+	}
+	qc.mu.RUnlock()
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+
+	var payload struct {
+		Questions []json.RawMessage `json:"questions"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return nil, err
+	}
+
+	qc.mu.Lock()
+	qc.path = path
+	qc.modTime = info.ModTime()
+	qc.questions = payload.Questions
+	qc.mu.Unlock()
+
+	return payload.Questions, nil
+}
+
+func Register(router *gin.Engine, repo *players.Repository, b2bRepo *b2b.Repository, b2bGamesDir string, leagueNames map[string]string, questionCandidates []string) {
+	qCache := &questionsCache{}
+
+	registerB2B(router, b2bRepo, b2bGamesDir)
+
+	router.GET("/health", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	})
+
 	router.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, RootInfo{
 			Version:     "1.0.0",
@@ -69,27 +126,23 @@ func Register(router *gin.Engine, repo *players.Repository, leagueNames map[stri
 	})
 
 	router.GET("/api/quiz/questions", func(c *gin.Context) {
-		questionsFile := resolveQuestionsFile(questionCandidates)
-		if questionsFile == "" {
-			c.JSON(http.StatusNotFound, gin.H{"error": "questions file not found"})
-			return
-		}
-
-		raw, err := os.ReadFile(questionsFile)
+		allQuestions, err := qCache.load(questionCandidates)
 		if err != nil {
+			if os.IsNotExist(err) {
+				c.JSON(http.StatusNotFound, gin.H{"error": "questions file not found"})
+				return
+			}
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
 
-		var payload struct {
-			Questions []json.RawMessage `json:"questions"`
-		}
-		if err := json.Unmarshal(raw, &payload); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
+		// Return a shuffled copy so every session gets varied questions without mutating the cache.
+		questions := make([]json.RawMessage, len(allQuestions))
+		copy(questions, allQuestions)
+		rand.Shuffle(len(questions), func(i, j int) {
+			questions[i], questions[j] = questions[j], questions[i]
+		})
 
-		questions := payload.Questions
 		if count := c.Query("count"); count != "" {
 			if n, err := strconv.Atoi(count); err == nil && n > 0 && n < len(questions) {
 				questions = questions[:n]
@@ -97,7 +150,7 @@ func Register(router *gin.Engine, repo *players.Repository, leagueNames map[stri
 		}
 
 		c.JSON(http.StatusOK, gin.H{
-			"total":     len(payload.Questions),
+			"total":     len(allQuestions),
 			"returned":  len(questions),
 			"questions": questions,
 		})
@@ -124,27 +177,33 @@ func ensureFile(path string) error {
 	return nil
 }
 
-func registerB2B(router *gin.Engine) {
-	b2bGamesDir := findB2BGamesDir()
-	b2bRepo := b2b.NewRepository(b2bGamesDir)
+func registerB2B(router *gin.Engine, b2bRepo *b2b.Repository, b2bGamesDir string) {
+	if b2bRepo == nil {
+		return
+	}
 
-	// Endpoint público para obtener un juego aleatorio
+	// Endpoint público para obtener un juego realmente aleatorio (sin leer todos los JSON).
 	router.GET("/api/b2b/game/random", func(c *gin.Context) {
-		games, err := b2bRepo.ListGames()
-		if err != nil || len(games) == 0 {
+		ids, err := b2bRepo.ListGameIDs()
+		if err != nil || len(ids) == 0 {
 			c.JSON(http.StatusNotFound, gin.H{"error": "no games available"})
 			return
 		}
 
-		// Obtener el juego más reciente (primero en la lista ya que están ordenados por ID descendente)
-		game := games[0]
+		randomID := ids[rand.IntN(len(ids))]
+		game, err := b2bRepo.GetGame(randomID)
+		if err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "game not found"})
+			return
+		}
+
 		c.JSON(http.StatusOK, game)
 	})
 
 	// Endpoint público para obtener un juego por ID
 	router.GET("/api/b2b/game/:id", func(c *gin.Context) {
 		id, err := strconv.Atoi(c.Param("id"))
-		if err != nil {
+		if err != nil || id <= 0 {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid game ID"})
 			return
 		}
@@ -158,9 +217,29 @@ func registerB2B(router *gin.Engine) {
 		c.JSON(http.StatusOK, game)
 	})
 
-	// Endpoint público para obtener players
+	// Endpoint público para obtener players (cacheado en memoria)
 	playersPath := filepath.Join(b2bGamesDir, "..", "players", "players.json")
+	var (
+		playersMu      sync.RWMutex
+		playersModTime time.Time
+		playersCached  map[string]interface{}
+	)
 	router.GET("/api/b2b/players", func(c *gin.Context) {
+		info, err := os.Stat(playersPath)
+		if err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "players file not found"})
+			return
+		}
+
+		playersMu.RLock()
+		if playersCached != nil && playersModTime.Equal(info.ModTime()) {
+			data := playersCached
+			playersMu.RUnlock()
+			c.JSON(http.StatusOK, data)
+			return
+		}
+		playersMu.RUnlock()
+
 		raw, err := os.ReadFile(playersPath)
 		if err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"error": "players file not found"})
@@ -173,20 +252,11 @@ func registerB2B(router *gin.Engine) {
 			return
 		}
 
+		playersMu.Lock()
+		playersCached = playersData
+		playersModTime = info.ModTime()
+		playersMu.Unlock()
+
 		c.JSON(http.StatusOK, playersData)
 	})
-}
-
-func findB2BGamesDir() string {
-	candidates := []string{
-		filepath.Join("cmd", "scrape_b2b", "data", "games"),
-		filepath.Join("..", "cmd", "scrape_b2b", "data", "games"),
-		filepath.Join("..", "..", "cmd", "scrape_b2b", "data", "games"),
-	}
-	for _, candidate := range candidates {
-		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
-			return candidate
-		}
-	}
-	return filepath.Join("cmd", "scrape_b2b", "data", "games")
 }

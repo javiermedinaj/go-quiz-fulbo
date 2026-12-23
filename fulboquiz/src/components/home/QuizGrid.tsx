@@ -23,7 +23,7 @@ const quizTypes: QuizType[] = [
   },
   {
     id: 'age-quiz',
-    title: 'Adivinaedad',
+    title: 'Adivina la edad',
     description: 'Cuántos años tienen',
     image: '/pepesand.png',
     estimatedTime: '4-5 min',

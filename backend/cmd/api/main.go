@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
@@ -44,25 +45,26 @@ func main() {
 	}
 
 	repo := players.NewRepository(leagueDirs)
-	issuer := auth.NewDummyIssuer("dummy-token-12345")
+	b2bGamesDir := findB2BGamesDir()
+	b2bRepo := b2b.NewRepository(b2bGamesDir)
+	issuer := auth.NewDummyIssuer(getenvDefault("AUTH_TOKEN", "dummy-token-12345"))
 
 	router := gin.Default()
 	applyCORS(router, os.Getenv("CORS_ORIGIN"))
 
-	public.Register(router, repo, leagueNames, questionCandidates())
+	public.Register(router, repo, b2bRepo, b2bGamesDir, leagueNames, questionCandidates())
 
 	authGroup := router.Group("/api/auth")
 	adminUser := getenvDefault("ADMIN_USERNAME", "admin")
 	adminPass := getenvDefault("ADMIN_PASSWORD", "1234")
+	if gin.Mode() == gin.ReleaseMode && adminPass == "1234" {
+		log.Println("WARNING: ADMIN_PASSWORD is using the insecure default value; set ADMIN_PASSWORD in production")
+	}
 	authroutes.Register(authGroup, issuer, adminUser, adminPass)
 
 	dashboardGroup := router.Group("/api/dashboard")
 	dashboardGroup.Use(middleware.AuthRequired(issuer))
 	dashboard.Register(dashboardGroup, repo, leagueNames)
-
-	// Registrar repositorio y endpoints de BOX2BOX
-	b2bGamesDir := findB2BGamesDir()
-	b2bRepo := b2b.NewRepository(b2bGamesDir)
 	dashboard.RegisterB2B(dashboardGroup, b2bRepo)
 
 	statsDir := findStatsDir()
@@ -123,12 +125,27 @@ func findB2BGamesDir() string {
 }
 
 func applyCORS(r *gin.Engine, origin string) {
-	if origin == "" {
-		origin = "*"
+	origin = strings.TrimSpace(origin)
+	allowedOrigins := make(map[string]bool)
+	allowAll := origin == "" || origin == "*"
+	if !allowAll {
+		for _, o := range strings.Split(origin, ",") {
+			if trimmed := strings.TrimSpace(o); trimmed != "" {
+				allowedOrigins[trimmed] = true
+			}
+		}
 	}
+
 	r.Use(func(c *gin.Context) {
-		c.Header("Access-Control-Allow-Origin", origin)
-		c.Header("Access-Control-Allow-Credentials", "true")
+		reqOrigin := c.GetHeader("Origin")
+		if allowAll {
+			// Per the Fetch/CORS spec, never pair wildcard origin with credentials.
+			c.Header("Access-Control-Allow-Origin", "*")
+		} else if allowedOrigins[reqOrigin] {
+			c.Header("Access-Control-Allow-Origin", reqOrigin)
+			c.Header("Access-Control-Allow-Credentials", "true")
+			c.Header("Vary", "Origin")
+		}
 		c.Header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
 		c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		if c.Request.Method == http.MethodOptions {

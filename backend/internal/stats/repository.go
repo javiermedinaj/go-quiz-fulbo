@@ -6,8 +6,18 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"sync"
+	"time"
 )
+
+var validLeagueName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+type cachedLeagueStats struct {
+	stats   *LeagueStats
+	modTime time.Time
+}
 
 // LeagueStats representa los datos de estadísticas de una liga
 type LeagueStats struct {
@@ -51,20 +61,39 @@ type PlayerStats struct {
 
 // Repository maneja el acceso a los datos de estadísticas
 type Repository struct {
+	mu       sync.RWMutex
 	statsDir string
+	cache    map[string]cachedLeagueStats
 }
 
 // NewRepository crea un nuevo repositorio de estadísticas
 func NewRepository(statsDir string) *Repository {
 	return &Repository{
 		statsDir: statsDir,
+		cache:    make(map[string]cachedLeagueStats),
 	}
 }
 
-// LoadLeagueStats carga las estadísticas de una liga
+// LoadLeagueStats carga las estadísticas de una liga (con validación de ruta y caché en memoria).
 func (r *Repository) LoadLeagueStats(league string) (*LeagueStats, error) {
+	if !validLeagueName.MatchString(league) {
+		return nil, fmt.Errorf("liga inválida: %q", league)
+	}
+
 	filename := fmt.Sprintf("%s_stats.json", league)
 	path := filepath.Join(r.statsDir, filename)
+
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("error leyendo archivo de estadísticas: %w", err)
+	}
+
+	r.mu.RLock()
+	if cached, ok := r.cache[league]; ok && cached.modTime.Equal(info.ModTime()) {
+		r.mu.RUnlock()
+		return cached.stats, nil
+	}
+	r.mu.RUnlock()
 
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -75,6 +104,10 @@ func (r *Repository) LoadLeagueStats(league string) (*LeagueStats, error) {
 	if err := json.Unmarshal(data, &stats); err != nil {
 		return nil, fmt.Errorf("error parseando JSON: %w", err)
 	}
+
+	r.mu.Lock()
+	r.cache[league] = cachedLeagueStats{stats: &stats, modTime: info.ModTime()}
+	r.mu.Unlock()
 
 	return &stats, nil
 }

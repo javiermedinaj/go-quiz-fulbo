@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -48,6 +49,7 @@ type PlayerRecord struct {
 }
 
 type Repository struct {
+	mu      sync.RWMutex
 	leagues map[string]string
 }
 
@@ -178,6 +180,9 @@ func (r *Repository) SaveTeam(league, teamFile string, data *TeamData) error {
 }
 
 func (r *Repository) AppendPlayer(league, teamFile string, player Player) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
 	data, _, err := r.LoadTeam(league, teamFile)
 	if err != nil {
 		return err
@@ -196,6 +201,9 @@ func (r *Repository) AppendPlayer(league, teamFile string, player Player) error 
 }
 
 func (r *Repository) UpdatePlayer(league, teamFile, playerID string, payload Player) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
 	data, _, err := r.LoadTeam(league, teamFile)
 	if err != nil {
 		return err
@@ -218,6 +226,9 @@ func (r *Repository) UpdatePlayer(league, teamFile, playerID string, payload Pla
 }
 
 func (r *Repository) DeletePlayer(league, teamFile, playerID string) (Player, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
 	data, _, err := r.LoadTeam(league, teamFile)
 	if err != nil {
 		return Player{}, err
@@ -234,6 +245,9 @@ func (r *Repository) DeletePlayer(league, teamFile, playerID string) (Player, er
 }
 
 func (r *Repository) TransferPlayer(sourceLeague, sourceTeamFile, targetLeague, targetTeamFile, playerID string) (PlayerRecord, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
 	sourceData, _, err := r.LoadTeam(sourceLeague, sourceTeamFile)
 	if err != nil {
 		return PlayerRecord{}, err
@@ -269,6 +283,9 @@ func (r *Repository) TransferPlayer(sourceLeague, sourceTeamFile, targetLeague, 
 }
 
 func (r *Repository) ListAllPlayers(search string, limit, offset int) ([]PlayerRecord, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
 	needle := NormalizeKey(search)
 	if limit <= 0 {
 		limit = 200
@@ -277,8 +294,16 @@ func (r *Repository) ListAllPlayers(search string, limit, offset int) ([]PlayerR
 		offset = 0
 	}
 
+	// Sort league keys for deterministic pagination order.
+	leagueKeys := make([]string, 0, len(r.leagues))
+	for k := range r.leagues {
+		leagueKeys = append(leagueKeys, k)
+	}
+	sort.Strings(leagueKeys)
+
 	var records []PlayerRecord
-	for league, dir := range r.leagues {
+	for _, league := range leagueKeys {
+		dir := r.leagues[league]
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			continue
