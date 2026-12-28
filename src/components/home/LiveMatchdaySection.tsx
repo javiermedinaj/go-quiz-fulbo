@@ -66,11 +66,12 @@ function PromiedosBadge() {
 export default function LiveMatchdaySection({ compact = false }: { compact?: boolean }) {
   const [leagues, setLeagues] = useState<LiveLeague[]>([]);
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
-  const [transferMode, setTransferMode] = useState<'transfers' | 'rumors'>('transfers');
+  const [rumors, setRumors] = useState<TransferItem[]>([]);
   const [transferLeague, setTransferLeague] = useState<string>('all');
   const [transferSourceUrl, setTransferSourceUrl] = useState<string>('https://www.transfermarkt.es/transfers/saisontransfers/statistik/top/plus/0/galerie/0?saison_id=2026');
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [loadingTransfers, setLoadingTransfers] = useState(true);
+  const [loadingRumors, setLoadingRumors] = useState(true);
   const [lastUpdate, setLastUpdate] = useState<string>('');
 
   const loadMatches = async () => {
@@ -90,13 +91,21 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   useEffect(() => {
     loadMatches();
     const interval = setInterval(loadMatches, 60_000);
+
+    fetch('/api/transfers?mode=rumors&league=all')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.transfers) setRumors(d.transfers);
+      })
+      .finally(() => setLoadingRumors(false));
+
     return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
     let active = true;
     setLoadingTransfers(true);
-    fetch(`/api/transfers?mode=${transferMode}&league=${transferLeague}`)
+    fetch(`/api/transfers?mode=transfers&league=${transferLeague}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active) return;
@@ -109,10 +118,11 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
     return () => {
       active = false;
     };
-  }, [transferMode, transferLeague]);
+  }, [transferLeague]);
 
   const visibleLeagues = compact ? leagues.slice(0, 3) : leagues;
-  const visibleTransfers = compact ? transfers.slice(0, 6) : transfers.slice(0, 15);
+  const visibleTransfers = compact ? transfers.slice(0, 6) : transfers.slice(0, 12);
+  const visibleRumors = compact ? rumors.slice(0, 5) : rumors.slice(0, 10);
 
   return (
     <section className="border-b border-[#1f1f1f] bg-black">
@@ -282,132 +292,188 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
         </div>
 
         {/* Mercado de pases / Transfermarkt */}
-        <div className="lg:col-span-5">
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <div>
-              <div className="font-mono text-[11px] text-[#888888]">
-                Transfermarkt · 2026/27
+        <div className="space-y-8 lg:col-span-5">
+          {/* Bloque 1: Fichajes confirmados por liga */}
+          <div>
+            <div className="mb-4 flex items-end justify-between gap-3">
+              <div>
+                <div className="font-mono text-[11px] text-[#888888]">
+                  Transfermarkt · 2026/27
+                </div>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#ededed]">
+                  Fichajes por liga
+                </h2>
               </div>
-              <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#ededed]">
-                {transferMode === 'rumors' ? 'Posibles fichajes' : 'Mercado & Fichajes'}
-              </h2>
-            </div>
-            <a
-              href={transferSourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-[#888888] transition-colors hover:text-white"
-            >
-              Fuente ↗
-            </a>
-          </div>
-
-          <div className="mb-3 grid grid-cols-2 rounded-md border border-[#1f1f1f] bg-[#0a0a0a] p-0.5">
-            <button
-              type="button"
-              onClick={() => setTransferMode('transfers')}
-              className={`rounded px-2 py-1.5 text-xs font-medium transition-colors ${
-                transferMode === 'transfers'
-                  ? 'bg-[#1f1f1f] text-white'
-                  : 'text-[#888888] hover:text-[#ededed]'
-              }`}
-            >
-              Fichajes top
-            </button>
-            <button
-              type="button"
-              onClick={() => setTransferMode('rumors')}
-              className={`rounded px-2 py-1.5 text-xs font-medium transition-colors ${
-                transferMode === 'rumors'
-                  ? 'bg-[#1f1f1f] text-white'
-                  : 'text-[#888888] hover:text-[#ededed]'
-              }`}
-            >
-              Posibles fichajes
-            </button>
-          </div>
-
-          <div className="mb-4 flex flex-wrap gap-1.5">
-            {TRANSFER_LEAGUES.map((lg) => (
-              <button
-                key={lg.id}
-                type="button"
-                onClick={() => setTransferLeague(lg.id)}
-                className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
-                  transferLeague === lg.id
-                    ? 'border-[#444444] bg-[#171717] text-white'
-                    : 'border-[#1f1f1f] bg-transparent text-[#888888] hover:border-[#333333] hover:text-[#ededed]'
-                }`}
+              <a
+                href={transferSourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-[#888888] transition-colors hover:text-white"
               >
-                {lg.label}
-              </button>
-            ))}
-          </div>
+                Fuente ↗
+              </a>
+            </div>
 
-          {loadingTransfers ? (
-            <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
-              Cargando {transferMode === 'rumors' ? 'rumores' : 'fichajes'}...
-            </div>
-          ) : visibleTransfers.length === 0 ? (
-            <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
-              No se encontraron movimientos para este filtro.
-            </div>
-          ) : (
-            <div className="divide-y divide-[#1a1a1a] overflow-hidden rounded-lg border border-[#1f1f1f] bg-[#0a0a0a]">
-              {visibleTransfers.map((t, i) => (
-                <a
-                  key={`${t.player}-${i}`}
-                  href={t.profileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-3 p-3 transition-colors hover:bg-[#111111]"
+            <div className="mb-4 flex flex-wrap gap-1.5">
+              {TRANSFER_LEAGUES.map((lg) => (
+                <button
+                  key={lg.id}
+                  type="button"
+                  onClick={() => setTransferLeague(lg.id)}
+                  className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                    transferLeague === lg.id
+                      ? 'border-[#444444] bg-[#171717] text-white'
+                      : 'border-[#1f1f1f] bg-transparent text-[#888888] hover:border-[#333333] hover:text-[#ededed]'
+                  }`}
                 >
-                  {t.photoUrl ? (
-                    <img
-                      src={t.photoUrl}
-                      alt={t.player}
-                      className="h-10 w-10 shrink-0 rounded-md border border-[#222222] bg-black object-cover object-top"
-                    />
-                  ) : (
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#222222] bg-black font-mono text-[11px] text-[#888888]">
-                      {t.player.slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-medium text-[#ededed]">
-                      {t.player}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#888888]">
-                      {t.fromClub ? (
-                        <>
-                          {t.fromLogo && (
-                            <img src={t.fromLogo} alt={t.fromClub} className="h-3.5 w-3.5 object-contain" />
-                          )}
-                          <span className="truncate max-w-[90px]">{t.fromClub}</span>
-                          <span className="text-[#555555]">→</span>
-                        </>
-                      ) : t.position ? (
-                        <>
-                          <span className="truncate max-w-[90px]">{t.position}</span>
-                          <span className="text-[#555555]">→</span>
-                        </>
-                      ) : null}
-                      {t.toLogo && (
-                        <img src={t.toLogo} alt={t.toClub} className="h-3.5 w-3.5 object-contain" />
-                      )}
-                      <span className="truncate max-w-[120px] text-[#a1a1a1]">{t.toClub || '—'}</span>
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 text-right">
-                    <div className="font-mono tabular-nums text-xs font-medium text-[#ededed]">{t.fee}</div>
-                    {t.age && <div className="font-mono text-[10px] text-[#666666]">{t.age}a</div>}
-                  </div>
-                </a>
+                  {lg.label}
+                </button>
               ))}
             </div>
-          )}
+
+            {loadingTransfers ? (
+              <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
+                Cargando fichajes...
+              </div>
+            ) : visibleTransfers.length === 0 ? (
+              <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
+                No se encontraron movimientos para esta liga.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#1a1a1a] overflow-hidden rounded-lg border border-[#1f1f1f] bg-[#0a0a0a]">
+                {visibleTransfers.map((t, i) => (
+                  <a
+                    key={`${t.player}-${i}`}
+                    href={t.profileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 p-3 transition-colors hover:bg-[#111111]"
+                  >
+                    {t.photoUrl ? (
+                      <img
+                        src={t.photoUrl}
+                        alt={t.player}
+                        className="h-10 w-10 shrink-0 rounded-md border border-[#222222] bg-black object-cover object-top"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#222222] bg-black font-mono text-[11px] text-[#888888]">
+                        {t.player.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-medium text-[#ededed]">
+                        {t.player}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#888888]">
+                        {t.fromClub ? (
+                          <>
+                            {t.fromLogo && (
+                              <img src={t.fromLogo} alt={t.fromClub} className="h-3.5 w-3.5 object-contain" />
+                            )}
+                            <span className="truncate max-w-[90px]">{t.fromClub}</span>
+                            <span className="text-[#555555]">→</span>
+                          </>
+                        ) : t.position ? (
+                          <>
+                            <span className="truncate max-w-[90px]">{t.position}</span>
+                            <span className="text-[#555555]">→</span>
+                          </>
+                        ) : null}
+                        {t.toLogo && (
+                          <img src={t.toLogo} alt={t.toClub} className="h-3.5 w-3.5 object-contain" />
+                        )}
+                        <span className="truncate max-w-[120px] text-[#a1a1a1]">{t.toClub || '—'}</span>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <div className="font-mono tabular-nums text-xs font-medium text-[#ededed]">{t.fee}</div>
+                      {t.age && <div className="font-mono text-[10px] text-[#666666]">{t.age}a</div>}
+                    </div>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Bloque 2: Posibles fichajes (Rumores globales aparte, sin filtros de liga engañosos) */}
+          <div>
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <div>
+                <div className="font-mono text-[11px] text-[#888888]">
+                  Global · Sin filtro por liga
+                </div>
+                <h2 className="mt-1 text-lg font-semibold tracking-tight text-[#ededed]">
+                  Posibles fichajes
+                </h2>
+              </div>
+              <a
+                href="https://www.transfermarkt.es/geruechte/aktuellegeruechte/statistik"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-[#888888] transition-colors hover:text-white"
+              >
+                Rumores ↗
+              </a>
+            </div>
+
+            {loadingRumors ? (
+              <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-5 text-sm text-[#888888]">
+                Cargando rumores...
+              </div>
+            ) : visibleRumors.length === 0 ? (
+              <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-5 text-sm text-[#888888]">
+                Sin rumores disponibles en este momento.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#1a1a1a] overflow-hidden rounded-lg border border-[#1f1f1f] bg-[#0a0a0a]">
+                {visibleRumors.map((t, i) => (
+                  <a
+                    key={`rumor-${t.player}-${i}`}
+                    href={t.profileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 p-3 transition-colors hover:bg-[#111111]"
+                  >
+                    {t.photoUrl ? (
+                      <img
+                        src={t.photoUrl}
+                        alt={t.player}
+                        className="h-9 w-9 shrink-0 rounded-md border border-[#222222] bg-black object-cover object-top"
+                      />
+                    ) : (
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#222222] bg-black font-mono text-[10px] text-[#888888]">
+                        {t.player.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-medium text-[#ededed]">
+                        {t.player}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#888888]">
+                        {t.fromLogo && (
+                          <img src={t.fromLogo} alt={t.fromClub} className="h-3.5 w-3.5 object-contain" />
+                        )}
+                        <span className="truncate max-w-[85px]">{t.fromClub || '—'}</span>
+                        <span className="text-[#555555]">→</span>
+                        {t.toLogo && (
+                          <img src={t.toLogo} alt={t.toClub} className="h-3.5 w-3.5 object-contain" />
+                        )}
+                        <span className="truncate max-w-[100px] text-[#a1a1a1]">{t.toClub || '—'}</span>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <div className="font-mono tabular-nums text-[11px] font-medium text-[#a1a1a1]">{t.fee}</div>
+                      {t.age && <div className="font-mono text-[10px] text-[#666666]">{t.age}a</div>}
+                    </div>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>
