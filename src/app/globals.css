@@ -1,26 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink-base: #0c0f0e;
-  --color-ink-surface: #131816;
-  --color-ink-elevated: #1a201e;
-  --color-chalk: #f4f2ec;
-  --color-newsprint: #9a9e99;
-  --color-turf: #22c55e;
-  --color-primary: #22c55e;
-  --color-live: #e11d48;
-  --font-display: var(--font-display), "Anton", Impact, sans-serif;
-  --font-sans: var(--font-body), "IBM Plex Sans", system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+  --font-display: var(--font-geist-sans), "Geist", ui-sans-serif, system-ui, sans-serif;
+  --color-primary: #ededed;
 }
 
 :root {
-  --bg-base: #0c0f0e;
-  --bg-surface: #131816;
-  --bg-elevated: #1a201e;
-  --border-rule: rgba(244, 242, 236, 0.12);
-  --border-strong: rgba(244, 242, 236, 0.28);
-  --text-primary: #f4f2ec;
-  --text-muted: #9a9e99;
+  --bg-base: #000000;
+  --bg-surface: #0a0a0a;
+  --bg-elevated: #111111;
+  --border-rule: #1f1f1f;
+  --border-strong: #3a3a3a;
+  --text-primary: #ededed;
+  --text-muted: #888888;
 }
 
 html {
@@ -37,19 +31,15 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-display);
-  letter-spacing: 0.015em;
+  font-family: var(--font-sans);
+  letter-spacing: -0.03em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-.editorial-panel {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-rule);
-}
-
+.editorial-panel,
 .surface-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-rule);
@@ -61,7 +51,7 @@ body {
 
 @keyframes live-pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+  50% { opacity: 0.3; }
 }
 
 .live-dot {

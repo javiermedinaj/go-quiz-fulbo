@@ -42,17 +42,6 @@ interface TransferItem {
   fee: string;
 }
 
-function PromiedosBadge() {
-  return (
-    <span className="inline-flex items-center gap-1.5 border border-[#22c55e]/50 bg-[#112418] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#86efac]">
-      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-[#22c55e] text-[9px] font-black leading-none text-[#07130b]">
-        P
-      </span>
-      Promiedos
-    </span>
-  );
-}
-
 const TRANSFER_LEAGUES = [
   { id: 'all', label: 'General' },
   { id: 'premier', label: 'Premier' },
@@ -62,6 +51,17 @@ const TRANSFER_LEAGUES = [
   { id: 'ligue1', label: 'Ligue 1' },
   { id: 'argentina', label: 'Argentina' },
 ];
+
+function PromiedosBadge() {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#222222] bg-[#0a0a0a] px-2 py-1 text-[11px] font-medium text-[#ededed]">
+      <span className="flex h-4 w-4 items-center justify-center rounded-sm bg-[#22c55e] text-[9px] font-bold leading-none text-black">
+        P
+      </span>
+      Promiedos
+    </span>
+  );
+}
 
 export default function LiveMatchdaySection({ compact = false }: { compact?: boolean }) {
   const [leagues, setLeagues] = useState<LiveLeague[]>([]);
@@ -115,28 +115,26 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   const visibleTransfers = compact ? transfers.slice(0, 6) : transfers.slice(0, 15);
 
   return (
-    <section className="border-b border-[rgba(244,242,236,0.14)] bg-[#0c0f0e]">
-      <div className="mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-12">
+    <section className="border-b border-[#1f1f1f] bg-black">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12">
         {/* Partidos de hoy */}
-        <div className="px-4 py-12 sm:px-6 lg:col-span-7 lg:border-r lg:border-[rgba(244,242,236,0.14)] lg:px-8">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-[rgba(244,242,236,0.18)] pb-4">
+        <div className="lg:col-span-7">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="live-dot h-2 w-2 rounded-full bg-[#e11d48]" />
-                <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9a9e99]">
-                  En tiempo real {lastUpdate ? `· Act. ${lastUpdate}` : ''}
-                </span>
+              <div className="flex items-center gap-2 font-mono text-[11px] text-[#888888]">
+                <span className="live-dot h-1.5 w-1.5 rounded-full bg-[#e11d48]" />
+                <span>En vivo {lastUpdate ? `· ${lastUpdate}` : ''}</span>
               </div>
-              <h2 className="mt-1 font-display text-3xl uppercase text-[#f4f2ec] sm:text-4xl">
+              <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#ededed]">
                 Partidos de hoy
               </h2>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={loadMatches}
-                className="inline-flex items-center gap-1.5 border border-[rgba(244,242,236,0.18)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#f4f2ec] transition-colors hover:bg-white/5"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#222222] bg-[#0a0a0a] px-2.5 py-1.5 text-xs font-medium text-[#a1a1a1] transition-colors hover:border-[#444444] hover:text-white"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loadingMatches ? 'animate-spin' : ''}`} />
                 Actualizar
@@ -153,89 +151,87 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
           </div>
 
           {loadingMatches && leagues.length === 0 ? (
-            <div className="py-10 text-sm text-[#9a9e99]">Cargando agenda de hoy desde Promiedos...</div>
+            <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
+              Cargando agenda desde Promiedos...
+            </div>
           ) : visibleLeagues.length === 0 ? (
-            <div className="border border-[rgba(244,242,236,0.12)] bg-[#131816] p-6 text-sm text-[#9a9e99]">
-              No hay partidos cargados en la portada de Promiedos en este momento.{' '}
+            <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
+              No hay partidos cargados ahora.{' '}
               <a
                 href="https://www.promiedos.com.ar/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline text-[#f4f2ec]"
+                className="underline text-[#ededed]"
               >
                 Abrir Promiedos
               </a>
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-4">
               {visibleLeagues.map((league) => (
-                <div key={league.name}>
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#22c55e]">
+                <div key={league.name} className="overflow-hidden rounded-lg border border-[#1f1f1f] bg-[#0a0a0a]">
+                  <div className="border-b border-[#1f1f1f] bg-[#0f0f0f] px-4 py-2 font-mono text-[11px] font-medium text-[#a1a1a1]">
                     {league.name}
                   </div>
-                  <div className="divide-y divide-[rgba(244,242,236,0.1)] border border-[rgba(244,242,236,0.12)] bg-[#131816]">
+                  <div className="divide-y divide-[#1a1a1a]">
                     {league.matches.map((m) => {
                       const isLive = m.statusEnum === 2;
                       const kickoff = m.startTime?.split(' ')[1] || m.statusText;
 
                       return (
-                        <div key={m.id} className="p-3.5 sm:p-4">
+                        <div key={m.id} className="p-4">
                           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                            {/* Home */}
                             <div className="flex items-center justify-end gap-2.5 text-right">
-                              <span className="text-sm font-semibold text-[#f4f2ec] leading-tight">
+                              <span className="text-sm font-medium text-[#ededed]">
                                 {m.homeShort || m.homeName}
                               </span>
                               <img
                                 src={m.homeLogo}
                                 alt={m.homeName}
-                                className="h-6 w-6 shrink-0 object-contain"
+                                className="h-5 w-5 shrink-0 object-contain"
                                 onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
                               />
                             </div>
 
-                            {/* Score / Time */}
-                            <div className="min-w-[74px] text-center">
+                            <div className="min-w-[68px] text-center">
                               {m.homeScore !== null && m.awayScore !== null ? (
-                                <div className="tabular-nums font-display text-xl tracking-wide text-[#f4f2ec]">
-                                  {m.homeScore} – {m.awayScore}
+                                <div className="font-mono tabular-nums text-base font-semibold text-white">
+                                  {m.homeScore}–{m.awayScore}
                                 </div>
                               ) : (
-                                <div className="tabular-nums text-xs font-bold uppercase text-[#f4f2ec]">
+                                <div className="font-mono tabular-nums text-xs font-medium text-[#ededed]">
                                   {kickoff}
                                 </div>
                               )}
                               <div
-                                className={`mt-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                                  isLive ? 'text-[#e11d48]' : 'text-[#9a9e99]'
+                                className={`mt-0.5 font-mono text-[10px] ${
+                                  isLive ? 'text-[#e11d48]' : 'text-[#666666]'
                                 }`}
                               >
                                 {isLive ? `EN VIVO ${m.gameTime}` : m.statusText}
                               </div>
                             </div>
 
-                            {/* Away */}
                             <div className="flex items-center justify-start gap-2.5 text-left">
                               <img
                                 src={m.awayLogo}
                                 alt={m.awayName}
-                                className="h-6 w-6 shrink-0 object-contain"
+                                className="h-5 w-5 shrink-0 object-contain"
                                 onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
                               />
-                              <span className="text-sm font-semibold text-[#f4f2ec] leading-tight">
+                              <span className="text-sm font-medium text-[#ededed]">
                                 {m.awayShort || m.awayName}
                               </span>
                             </div>
                           </div>
 
-                          {/* Meta row: TV + Promiedos link + YouTube ESPN highlights */}
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[rgba(244,242,236,0.07)] pt-2.5 text-[11px]">
-                            <div className="flex flex-wrap items-center gap-1.5 text-[#9a9e99]">
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#171717] pt-2.5 text-[11px]">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[#666666]">
                               {m.round && <span>{m.round}</span>}
                               {m.tvNetworks.slice(0, 3).map((tv) => (
                                 <span
                                   key={tv}
-                                  className="border border-[rgba(244,242,236,0.14)] px-1.5 py-0.5 text-[10px] font-semibold text-[#d1d5cf]"
+                                  className="rounded border border-[#222222] px-1.5 py-0.5 font-mono text-[10px] text-[#a1a1a1]"
                                 >
                                   {tv}
                                 </span>
@@ -247,7 +243,7 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                                 href={m.highlightsUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-[#f4f2ec] transition-colors hover:text-[#e11d48]"
+                                className="inline-flex items-center gap-1 text-[#a1a1a1] transition-colors hover:text-white"
                               >
                                 <Play className="h-3 w-3 fill-current" />
                                 <span>Resumen ESPN</span>
@@ -256,9 +252,9 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                                 href={m.promiedosUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-[#22c55e] transition-colors hover:text-[#86efac]"
+                                className="inline-flex items-center gap-1 font-medium text-[#22c55e] transition-colors hover:text-[#4ade80]"
                               >
-                                <span>Seguir en vivo vía Promiedos</span>
+                                <span>En vivo en Promiedos</span>
                                 <ExternalLink className="h-3 w-3" />
                               </a>
                             </div>
@@ -273,12 +269,12 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
           )}
 
           {compact && (
-            <div className="mt-5">
+            <div className="mt-4">
               <Link
                 href="/partidos"
-                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#f4f2ec] hover:text-[#22c55e]"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#a1a1a1] transition-colors hover:text-white"
               >
-                <span>Ver toda la jornada y el mercado</span>
+                <span>Ver toda la jornada y mercado</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -286,13 +282,13 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
         </div>
 
         {/* Mercado de pases / Transfermarkt */}
-        <div className="px-4 py-12 sm:px-6 lg:col-span-5 lg:px-8">
-          <div className="mb-4 flex items-end justify-between gap-3 border-b border-[rgba(244,242,236,0.18)] pb-4">
+        <div className="lg:col-span-5">
+          <div className="mb-4 flex items-end justify-between gap-3">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9a9e99]">
+              <div className="font-mono text-[11px] text-[#888888]">
                 Transfermarkt · 2026/27
               </div>
-              <h2 className="mt-1 font-display text-3xl uppercase text-[#f4f2ec] sm:text-4xl">
+              <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#ededed]">
                 {transferMode === 'rumors' ? 'Posibles fichajes' : 'Mercado & Fichajes'}
               </h2>
             </div>
@@ -300,21 +296,20 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
               href={transferSourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[11px] font-bold uppercase tracking-wider text-[#22c55e] hover:underline"
+              className="text-xs text-[#888888] transition-colors hover:text-white"
             >
-              Ver más
+              Fuente ↗
             </a>
           </div>
 
-          {/* Mode tabs: Fichajes vs Posibles fichajes */}
-          <div className="mb-3 grid grid-cols-2 border border-[rgba(244,242,236,0.16)] bg-[#0f1312]">
+          <div className="mb-3 grid grid-cols-2 rounded-md border border-[#1f1f1f] bg-[#0a0a0a] p-0.5">
             <button
               type="button"
               onClick={() => setTransferMode('transfers')}
-              className={`py-2 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+              className={`rounded px-2 py-1.5 text-xs font-medium transition-colors ${
                 transferMode === 'transfers'
-                  ? 'bg-[#f4f2ec] text-[#0c0f0e]'
-                  : 'text-[#9a9e99] hover:text-[#f4f2ec]'
+                  ? 'bg-[#1f1f1f] text-white'
+                  : 'text-[#888888] hover:text-[#ededed]'
               }`}
             >
               Fichajes top
@@ -322,27 +317,26 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
             <button
               type="button"
               onClick={() => setTransferMode('rumors')}
-              className={`py-2 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+              className={`rounded px-2 py-1.5 text-xs font-medium transition-colors ${
                 transferMode === 'rumors'
-                  ? 'bg-[#f4f2ec] text-[#0c0f0e]'
-                  : 'text-[#9a9e99] hover:text-[#f4f2ec]'
+                  ? 'bg-[#1f1f1f] text-white'
+                  : 'text-[#888888] hover:text-[#ededed]'
               }`}
             >
               Posibles fichajes
             </button>
           </div>
 
-          {/* League filters: General, Top 5 + Liga Argentina */}
           <div className="mb-4 flex flex-wrap gap-1.5">
             {TRANSFER_LEAGUES.map((lg) => (
               <button
                 key={lg.id}
                 type="button"
                 onClick={() => setTransferLeague(lg.id)}
-                className={`border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                   transferLeague === lg.id
-                    ? 'border-[#22c55e] bg-[#22c55e]/15 text-[#86efac]'
-                    : 'border-[rgba(244,242,236,0.14)] text-[#9a9e99] hover:border-[rgba(244,242,236,0.3)] hover:text-[#f4f2ec]'
+                    ? 'border-[#444444] bg-[#171717] text-white'
+                    : 'border-[#1f1f1f] bg-transparent text-[#888888] hover:border-[#333333] hover:text-[#ededed]'
                 }`}
               >
                 {lg.label}
@@ -351,62 +345,64 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
           </div>
 
           {loadingTransfers ? (
-            <div className="py-10 text-sm text-[#9a9e99]">Cargando {transferMode === 'rumors' ? 'rumores' : 'fichajes'}...</div>
+            <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
+              Cargando {transferMode === 'rumors' ? 'rumores' : 'fichajes'}...
+            </div>
           ) : visibleTransfers.length === 0 ? (
-            <div className="border border-[rgba(244,242,236,0.12)] bg-[#131816] p-6 text-sm text-[#9a9e99]">
-              No se pudieron cargar los fichajes ahora.
+            <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
+              No se encontraron movimientos para este filtro.
             </div>
           ) : (
-            <div className="divide-y divide-[rgba(244,242,236,0.1)] border border-[rgba(244,242,236,0.12)] bg-[#131816]">
+            <div className="divide-y divide-[#1a1a1a] overflow-hidden rounded-lg border border-[#1f1f1f] bg-[#0a0a0a]">
               {visibleTransfers.map((t, i) => (
                 <a
                   key={`${t.player}-${i}`}
                   href={t.profileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-3.5 p-3 transition-colors hover:bg-[#1a201e]"
+                  className="flex items-center gap-3 p-3 transition-colors hover:bg-[#111111]"
                 >
                   {t.photoUrl ? (
                     <img
                       src={t.photoUrl}
                       alt={t.player}
-                      className="h-11 w-11 shrink-0 border border-[rgba(244,242,236,0.16)] bg-[#0c0f0e] object-cover object-top"
+                      className="h-10 w-10 shrink-0 rounded-md border border-[#222222] bg-black object-cover object-top"
                     />
                   ) : (
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-[rgba(244,242,236,0.16)] bg-[#0c0f0e] text-xs font-bold text-[#9a9e99]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#222222] bg-black font-mono text-[11px] text-[#888888]">
                       {t.player.slice(0, 2).toUpperCase()}
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-[#f4f2ec]">
+                    <div className="truncate text-[13px] font-medium text-[#ededed]">
                       {t.player}
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#9a9e99]">
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#888888]">
                       {t.fromClub ? (
                         <>
                           {t.fromLogo && (
                             <img src={t.fromLogo} alt={t.fromClub} className="h-3.5 w-3.5 object-contain" />
                           )}
                           <span className="truncate max-w-[90px]">{t.fromClub}</span>
-                          <span className="text-[#f4f2ec]">→</span>
+                          <span className="text-[#555555]">→</span>
                         </>
                       ) : t.position ? (
                         <>
                           <span className="truncate max-w-[90px]">{t.position}</span>
-                          <span className="text-[#f4f2ec]">→</span>
+                          <span className="text-[#555555]">→</span>
                         </>
                       ) : null}
                       {t.toLogo && (
                         <img src={t.toLogo} alt={t.toClub} className="h-3.5 w-3.5 object-contain" />
                       )}
-                      <span className="truncate max-w-[120px] text-[#d1d5cf]">{t.toClub || '—'}</span>
+                      <span className="truncate max-w-[120px] text-[#a1a1a1]">{t.toClub || '—'}</span>
                     </div>
                   </div>
 
                   <div className="shrink-0 text-right">
-                    <div className="tabular-nums text-xs font-bold text-[#22c55e]">{t.fee}</div>
-                    {t.age && <div className="text-[10px] text-[#9a9e99]">{t.age} años</div>}
+                    <div className="font-mono tabular-nums text-xs font-medium text-[#ededed]">{t.fee}</div>
+                    {t.age && <div className="font-mono text-[10px] text-[#666666]">{t.age}a</div>}
                   </div>
                 </a>
               ))}

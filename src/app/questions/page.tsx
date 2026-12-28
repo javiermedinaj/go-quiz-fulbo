@@ -180,7 +180,7 @@ const Questions: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0c0f0e] text-white flex items-center justify-center">
+      <div className="min-h-screen bg-black text-white flex items-center justify-center">
         <div className="text-center">
           <div className="text-6xl mb-4">⚽</div>
           <div className="text-xl">Cargando preguntas...</div>
@@ -191,7 +191,7 @@ const Questions: React.FC = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-[#0c0f0e] text-white flex items-center justify-center">
+      <div className="min-h-screen bg-black text-white flex items-center justify-center">
         <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-8 text-center max-w-md">
           <div className="text-4xl mb-4">❌</div>
           <h2 className="text-xl font-bold mb-4">Error al cargar</h2>
@@ -209,7 +209,7 @@ const Questions: React.FC = () => {
 
   if (questions.length === 0) {
     return (
-      <div className="min-h-screen bg-[#0c0f0e] text-white flex items-center justify-center">
+      <div className="min-h-screen bg-black text-white flex items-center justify-center">
         <div className="text-center">
           <div className="text-4xl mb-4">❓</div>
           <div className="text-xl">No hay preguntas disponibles</div>
@@ -219,7 +219,7 @@ const Questions: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#0c0f0e] text-white p-4">
+    <div className="min-h-screen bg-black text-white p-4">
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold mb-4 bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">

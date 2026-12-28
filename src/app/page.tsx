@@ -4,7 +4,7 @@ import QuizGrid from '@/components/home/QuizGrid';
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#0c0f0e]">
+    <div className="min-h-screen bg-black">
       <HeroSection />
       <LiveMatchdaySection compact />
       <QuizGrid />

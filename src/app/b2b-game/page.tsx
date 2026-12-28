@@ -410,7 +410,7 @@ export default function B2BGame() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0c0f0e] flex items-center justify-center text-[#eef5f0]">
+      <div className="min-h-screen bg-black flex items-center justify-center text-[#eef5f0]">
         <div className="text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
           <p className="mt-4 text-sm text-[#93a89d]">Cargando tablero Box2Box...</p>
@@ -421,7 +421,7 @@ export default function B2BGame() {
 
   if (error || !game || colCategories.length < 3 || rowCategories.length < 3) {
     return (
-      <div className="min-h-screen bg-[#0c0f0e] px-4 py-16 text-[#eef5f0]">
+      <div className="min-h-screen bg-black px-4 py-16 text-[#eef5f0]">
         <div className="surface-card mx-auto max-w-lg rounded-3xl p-8 text-center">
           <p className="text-red-300">{error || 'No se pudo armar el tablero.'}</p>
           <div className="mt-6 flex justify-center gap-3">
@@ -444,7 +444,7 @@ export default function B2BGame() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0c0f0e] px-4 py-8 text-[#eef5f0] sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-black px-4 py-8 text-[#eef5f0] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
         {/* Top bar */}
         <div className="surface-card mb-6 flex flex-col gap-4 rounded-3xl p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -538,7 +538,7 @@ export default function B2BGame() {
                         <>
                           <div className="relative mb-1.5">
                             <PlayerAvatar name={cell.player.n} size="md" />
-                            <CheckCircle2 className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-[#0c0f0e] text-emerald-400" />
+                            <CheckCircle2 className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-black text-emerald-400" />
                           </div>
                           <span className="font-display text-xs font-bold leading-tight sm:text-sm">
                             {cell.player.n}

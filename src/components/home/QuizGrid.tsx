@@ -59,22 +59,17 @@ const quizTypes: QuizType[] = [
 
 const QuizGrid = () => {
   return (
-    <section id="modos" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[rgba(244,242,236,0.18)] pb-4">
-        <div>
-          <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9a9e99]">
-            Archivo de juegos
-          </div>
-          <h2 className="mt-1 font-display text-3xl uppercase text-[#f4f2ec] sm:text-4xl">
-            6 modos disponibles
-          </h2>
-        </div>
-        <span className="text-xs text-[#9a9e99]">
-          Elegí un desafío para arrancar
+    <section id="modos" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+      <div className="mb-6 flex items-baseline justify-between gap-4">
+        <h2 className="text-xl font-semibold tracking-tight text-[#ededed]">
+          Modos de juego
+        </h2>
+        <span className="font-mono text-xs text-[#666666]">
+          6 disponibles
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {quizTypes.map((quiz) => (
           <QuizCard key={quiz.id} quiz={quiz} />
         ))}
