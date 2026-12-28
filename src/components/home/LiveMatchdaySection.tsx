@@ -53,9 +53,22 @@ function PromiedosBadge() {
   );
 }
 
+const TRANSFER_LEAGUES = [
+  { id: 'all', label: 'General' },
+  { id: 'premier', label: 'Premier' },
+  { id: 'laliga', label: 'LaLiga' },
+  { id: 'seriea', label: 'Serie A' },
+  { id: 'bundesliga', label: 'Bundesliga' },
+  { id: 'ligue1', label: 'Ligue 1' },
+  { id: 'argentina', label: 'Argentina' },
+];
+
 export default function LiveMatchdaySection({ compact = false }: { compact?: boolean }) {
   const [leagues, setLeagues] = useState<LiveLeague[]>([]);
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
+  const [transferMode, setTransferMode] = useState<'transfers' | 'rumors'>('transfers');
+  const [transferLeague, setTransferLeague] = useState<string>('all');
+  const [transferSourceUrl, setTransferSourceUrl] = useState<string>('https://www.transfermarkt.es/transfers/saisontransfers/statistik/top/plus/0/galerie/0?saison_id=2026');
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [loadingTransfers, setLoadingTransfers] = useState(true);
   const [lastUpdate, setLastUpdate] = useState<string>('');
@@ -77,16 +90,26 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   useEffect(() => {
     loadMatches();
     const interval = setInterval(loadMatches, 60_000);
-
-    fetch('/api/transfers')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.transfers) setTransfers(d.transfers);
-      })
-      .finally(() => setLoadingTransfers(false));
-
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingTransfers(true);
+    fetch(`/api/transfers?mode=${transferMode}&league=${transferLeague}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active) return;
+        setTransfers(d?.transfers || []);
+        if (d?.sourceUrl) setTransferSourceUrl(d.sourceUrl);
+      })
+      .finally(() => {
+        if (active) setLoadingTransfers(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [transferMode, transferLeague]);
 
   const visibleLeagues = compact ? leagues.slice(0, 3) : leagues;
   const visibleTransfers = compact ? transfers.slice(0, 6) : transfers.slice(0, 15);
@@ -264,17 +287,17 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
 
         {/* Mercado de pases / Transfermarkt */}
         <div className="px-4 py-12 sm:px-6 lg:col-span-5 lg:px-8">
-          <div className="mb-6 flex items-end justify-between gap-3 border-b border-[rgba(244,242,236,0.18)] pb-4">
+          <div className="mb-4 flex items-end justify-between gap-3 border-b border-[rgba(244,242,236,0.18)] pb-4">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9a9e99]">
                 Transfermarkt · 2026/27
               </div>
               <h2 className="mt-1 font-display text-3xl uppercase text-[#f4f2ec] sm:text-4xl">
-                Mercado & Fichajes
+                {transferMode === 'rumors' ? 'Posibles fichajes' : 'Mercado & Fichajes'}
               </h2>
             </div>
             <a
-              href="https://www.transfermarkt.es/transfers/saisontransfers/statistik/top/plus/0/galerie/0?saison_id=2026"
+              href={transferSourceUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[11px] font-bold uppercase tracking-wider text-[#22c55e] hover:underline"
@@ -283,8 +306,52 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
             </a>
           </div>
 
-          {loadingTransfers && transfers.length === 0 ? (
-            <div className="py-10 text-sm text-[#9a9e99]">Cargando fichajes destacados...</div>
+          {/* Mode tabs: Fichajes vs Posibles fichajes */}
+          <div className="mb-3 grid grid-cols-2 border border-[rgba(244,242,236,0.16)] bg-[#0f1312]">
+            <button
+              type="button"
+              onClick={() => setTransferMode('transfers')}
+              className={`py-2 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                transferMode === 'transfers'
+                  ? 'bg-[#f4f2ec] text-[#0c0f0e]'
+                  : 'text-[#9a9e99] hover:text-[#f4f2ec]'
+              }`}
+            >
+              Fichajes top
+            </button>
+            <button
+              type="button"
+              onClick={() => setTransferMode('rumors')}
+              className={`py-2 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                transferMode === 'rumors'
+                  ? 'bg-[#f4f2ec] text-[#0c0f0e]'
+                  : 'text-[#9a9e99] hover:text-[#f4f2ec]'
+              }`}
+            >
+              Posibles fichajes
+            </button>
+          </div>
+
+          {/* League filters: General, Top 5 + Liga Argentina */}
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {TRANSFER_LEAGUES.map((lg) => (
+              <button
+                key={lg.id}
+                type="button"
+                onClick={() => setTransferLeague(lg.id)}
+                className={`border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                  transferLeague === lg.id
+                    ? 'border-[#22c55e] bg-[#22c55e]/15 text-[#86efac]'
+                    : 'border-[rgba(244,242,236,0.14)] text-[#9a9e99] hover:border-[rgba(244,242,236,0.3)] hover:text-[#f4f2ec]'
+                }`}
+              >
+                {lg.label}
+              </button>
+            ))}
+          </div>
+
+          {loadingTransfers ? (
+            <div className="py-10 text-sm text-[#9a9e99]">Cargando {transferMode === 'rumors' ? 'rumores' : 'fichajes'}...</div>
           ) : visibleTransfers.length === 0 ? (
             <div className="border border-[rgba(244,242,236,0.12)] bg-[#131816] p-6 text-sm text-[#9a9e99]">
               No se pudieron cargar los fichajes ahora.

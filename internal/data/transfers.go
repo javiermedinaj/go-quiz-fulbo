@@ -25,15 +25,21 @@ type TransferItem struct {
 }
 
 type TransfersResponse struct {
+	Mode      string         `json:"mode"`
+	League    string         `json:"league"`
 	UpdatedAt string         `json:"updatedAt"`
 	SourceURL string         `json:"sourceUrl"`
 	Transfers []TransferItem `json:"transfers"`
 }
 
+type transferCacheEntry struct {
+	res     *TransfersResponse
+	expires time.Time
+}
+
 var (
-	transferMu      sync.RWMutex
-	transferCached  *TransfersResponse
-	transferExpires time.Time
+	transferMu    sync.RWMutex
+	transferCache = make(map[string]transferCacheEntry)
 
 	tmRowSplitRe = regexp.MustCompile(`<tr class="(?:odd|even)">`)
 	tmPlayerRe   = regexp.MustCompile(`<a title="([^"]+)" href="(/[^"]+/profil/spieler/\d+)">([^<]+)</a>`)
@@ -42,21 +48,61 @@ var (
 	tmFeeRe      = regexp.MustCompile(`<td class="rechts hauptlink[^"]*">\s*(?:<a[^>]*>)?([^<]+)(?:</a>)?\s*</td>`)
 	tmAgeRe      = regexp.MustCompile(`<td class="zentriert">(\d{2})</td>`)
 	tmPosRe      = regexp.MustCompile(`</tr>\s*<tr>\s*<td>([^<]+)</td>`)
+	tmPctRe      = regexp.MustCompile(`(\d{1,3})\s*%`)
 )
 
-const transferSourceURL = "https://www.transfermarkt.es/transfers/saisontransfers/statistik/top/plus/0/galerie/0?saison_id=2026"
+var leagueCompetitionCodes = map[string]string{
+	"all":        "",
+	"general":    "",
+	"premier":    "GB1",
+	"laliga":     "ES1",
+	"seriea":     "IT1",
+	"bundesliga": "L1",
+	"ligue1":     "FR1",
+	"argentina":  "ARG1",
+}
 
-// FetchTopTransfers parses top 2026/27 transfers from Transfermarkt (30-min cache).
-func FetchTopTransfers() (*TransfersResponse, error) {
+func buildTransferURL(mode, league string) (string, string, string) {
+	normMode := "transfers"
+	if strings.EqualFold(mode, "rumors") || strings.EqualFold(mode, "rumores") {
+		normMode = "rumors"
+	}
+	normLeague := strings.ToLower(strings.TrimSpace(league))
+	if normLeague == "" {
+		normLeague = "all"
+	}
+	code, ok := leagueCompetitionCodes[normLeague]
+	if !ok {
+		normLeague = "all"
+		code = ""
+	}
+
+	if normMode == "rumors" {
+		if code != "" {
+			return normMode, normLeague, fmt.Sprintf("https://www.transfermarkt.es/geruechte/aktuellegeruechte/statistik?wettbewerb_id=%s", code)
+		}
+		return normMode, normLeague, "https://www.transfermarkt.es/geruechte/aktuellegeruechte/statistik"
+	}
+
+	if code != "" {
+		return normMode, normLeague, fmt.Sprintf("https://www.transfermarkt.es/transfers/neuestetransfers/statistik/plus/0?wettbewerb_id=%s", code)
+	}
+	return normMode, normLeague, "https://www.transfermarkt.es/transfers/saisontransfers/statistik/top/plus/0/galerie/0?saison_id=2026"
+}
+
+// FetchTopTransfers fetches confirmed transfers or rumors filtered by league (30-min cache per key).
+func FetchTopTransfers(mode, league string) (*TransfersResponse, error) {
+	normMode, normLeague, sourceURL := buildTransferURL(mode, league)
+	cacheKey := normMode + ":" + normLeague
+
 	transferMu.RLock()
-	if transferCached != nil && time.Now().Before(transferExpires) {
-		out := transferCached
+	if entry, ok := transferCache[cacheKey]; ok && time.Now().Before(entry.expires) {
 		transferMu.RUnlock()
-		return out, nil
+		return entry.res, nil
 	}
 	transferMu.RUnlock()
 
-	req, err := http.NewRequest(http.MethodGet, transferSourceURL, nil)
+	req, err := http.NewRequest(http.MethodGet, sourceURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +124,6 @@ func FetchTopTransfers() (*TransfersResponse, error) {
 		return nil, err
 	}
 
-	// Split by outer <tr class="odd|even"> so nested inline-table </tr> tags never truncate a row.
 	chunks := tmRowSplitRe.Split(string(raw), -1)
 	items := make([]TransferItem, 0, 18)
 	for _, row := range chunks[1:] {
@@ -110,7 +155,12 @@ func FetchTopTransfers() (*TransfersResponse, error) {
 		}
 
 		fee := "—"
-		if fm := tmFeeRe.FindStringSubmatch(row); len(fm) >= 2 {
+		if normMode == "rumors" {
+			fee = "Rumor"
+			if pcm := tmPctRe.FindStringSubmatch(row); len(pcm) >= 2 {
+				fee = pcm[1] + "% prob."
+			}
+		} else if fm := tmFeeRe.FindStringSubmatch(row); len(fm) >= 2 {
 			fee = strings.TrimSpace(html.UnescapeString(fm[1]))
 		}
 
@@ -134,14 +184,15 @@ func FetchTopTransfers() (*TransfersResponse, error) {
 	}
 
 	res := &TransfersResponse{
+		Mode:      normMode,
+		League:    normLeague,
 		UpdatedAt: time.Now().Format(time.RFC3339),
-		SourceURL: transferSourceURL,
+		SourceURL: sourceURL,
 		Transfers: items,
 	}
 
 	transferMu.Lock()
-	transferCached = res
-	transferExpires = time.Now().Add(30 * time.Minute)
+	transferCache[cacheKey] = transferCacheEntry{res: res, expires: time.Now().Add(30 * time.Minute)}
 	transferMu.Unlock()
 
 	return res, nil
