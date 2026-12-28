@@ -39,11 +39,18 @@ type LiveMatch struct {
 	HighlightsURL string   `json:"highlightsUrl"`
 }
 
+type GoalEvent struct {
+	Player string `json:"player"`
+	Minute string `json:"minute"`
+}
+
 type HighlightResult struct {
-	VideoID   string `json:"videoId"`
-	EmbedURL  string `json:"embedUrl"`
-	WatchURL  string `json:"watchUrl"`
-	Found     bool   `json:"found"`
+	VideoID   string      `json:"videoId"`
+	EmbedURL  string      `json:"embedUrl"`
+	WatchURL  string      `json:"watchUrl"`
+	HomeGoals []GoalEvent `json:"homeGoals"`
+	AwayGoals []GoalEvent `json:"awayGoals"`
+	Found     bool        `json:"found"`
 }
 
 type LiveLeague struct {
@@ -106,14 +113,53 @@ func FetchMatchHighlight(slug, id string) HighlightResult {
 		return HighlightResult{Found: false}
 	}
 
-	res := HighlightResult{Found: false}
+	res := HighlightResult{Found: false, HomeGoals: []GoalEvent{}, AwayGoals: []GoalEvent{}}
+
 	if m := videoIDRe.FindSubmatch(body); len(m) >= 2 {
 		vid := string(m[1])
-		res = HighlightResult{
-			VideoID:  vid,
-			EmbedURL: "https://www.youtube.com/embed/" + vid,
-			WatchURL: "https://www.youtube.com/watch?v=" + vid,
-			Found:    true,
+		res.VideoID = vid
+		res.EmbedURL = "https://www.youtube.com/embed/" + vid
+		res.WatchURL = "https://www.youtube.com/watch?v=" + vid
+		res.Found = true
+	}
+
+	if ndm := nextDataRe.FindSubmatch(body); len(ndm) >= 2 {
+		var gnd struct {
+			Props struct {
+				PageProps struct {
+					InitialData struct {
+						Game struct {
+							Teams []struct {
+								Goals []struct {
+									PlayerName    string `json:"player_name"`
+									PlayerSname   string `json:"player_sname"`
+									TimeToDisplay string `json:"time_to_display"`
+								} `json:"goals"`
+							} `json:"teams"`
+						} `json:"game"`
+					} `json:"initialData"`
+				} `json:"pageProps"`
+			} `json:"props"`
+		}
+		if json.Unmarshal(ndm[1], &gnd) == nil && len(gnd.Props.PageProps.InitialData.Game.Teams) >= 2 {
+			for _, g := range gnd.Props.PageProps.InitialData.Game.Teams[0].Goals {
+				name := g.PlayerSname
+				if name == "" {
+					name = g.PlayerName
+				}
+				if name != "" {
+					res.HomeGoals = append(res.HomeGoals, GoalEvent{Player: name, Minute: g.TimeToDisplay})
+				}
+			}
+			for _, g := range gnd.Props.PageProps.InitialData.Game.Teams[1].Goals {
+				name := g.PlayerSname
+				if name == "" {
+					name = g.PlayerName
+				}
+				if name != "" {
+					res.AwayGoals = append(res.AwayGoals, GoalEvent{Player: name, Minute: g.TimeToDisplay})
+				}
+			}
 		}
 	}
 
@@ -123,13 +169,17 @@ func FetchMatchHighlight(slug, id string) HighlightResult {
 	return res
 }
 
-// FetchLiveMatches scrapes today's or yesterday's matches from Promiedos __NEXT_DATA__ (60s cache).
+// FetchLiveMatches scrapes today's, yesterday's, or tomorrow's matches from Promiedos __NEXT_DATA__ (60s cache).
 func FetchLiveMatches(day string) (*LiveMatchesResponse, error) {
 	normDay := "hoy"
 	targetURL := "https://www.promiedos.com.ar/"
-	if strings.EqualFold(day, "ayer") {
+	switch strings.ToLower(day) {
+	case "ayer":
 		normDay = "ayer"
 		targetURL = "https://www.promiedos.com.ar/ayer"
+	case "manana", "mañana":
+		normDay = "manana"
+		targetURL = "https://www.promiedos.com.ar/manana"
 	}
 
 	liveMu.RLock()

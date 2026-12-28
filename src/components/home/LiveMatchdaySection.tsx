@@ -43,6 +43,27 @@ interface TransferItem {
   fee: string;
 }
 
+interface GoalEvent {
+  player: string;
+  minute: string;
+}
+
+interface HighlightInfo {
+  loading: boolean;
+  embedUrl?: string;
+  found?: boolean;
+  homeGoals?: GoalEvent[];
+  awayGoals?: GoalEvent[];
+}
+
+const BIG_LEAGUE_LINKS = [
+  { label: 'Premier League', href: 'https://www.promiedos.com.ar/league/premier-league/h' },
+  { label: 'LaLiga', href: 'https://www.promiedos.com.ar/league/laliga/bb' },
+  { label: 'Serie A', href: 'https://www.promiedos.com.ar/league/serie-a/bh' },
+  { label: 'Bundesliga', href: 'https://www.promiedos.com.ar/league/bundesliga/cf' },
+  { label: 'Ligue 1', href: 'https://www.promiedos.com.ar/league/ligue-1/df' },
+  { label: 'Liga Argentina', href: 'https://www.promiedos.com.ar/league/liga-profesional/hc' },
+];
 const TRANSFER_LEAGUES = [
   { id: 'all', label: 'General' },
   { id: 'premier', label: 'Premier' },
@@ -73,10 +94,36 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [loadingTransfers, setLoadingTransfers] = useState(true);
   const [loadingRumors, setLoadingRumors] = useState(true);
-  const [matchDay, setMatchDay] = useState<'hoy' | 'ayer'>('hoy');
-  const [openHighlightId, setOpenHighlightId] = useState<string | null>(null);
-  const [highlightMap, setHighlightMap] = useState<Record<string, { loading: boolean; embedUrl?: string; found?: boolean }>>({});
+  const [matchDay, setMatchDay] = useState<'ayer' | 'hoy' | 'manana'>('ayer');
+  const [highlightMap, setHighlightMap] = useState<Record<string, HighlightInfo>>({});
   const [lastUpdate, setLastUpdate] = useState<string>('');
+
+  const fetchMatchDetails = (m: LiveMatch) => {
+    setHighlightMap((prev) => {
+      if (prev[m.id]) return prev;
+      return { ...prev, [m.id]: { loading: true } };
+    });
+    fetch(`/api/matches/highlight?slug=${encodeURIComponent(m.urlName)}&id=${encodeURIComponent(m.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        setHighlightMap((prev) => ({
+          ...prev,
+          [m.id]: {
+            loading: false,
+            found: Boolean(d?.found),
+            embedUrl: d?.embedUrl,
+            homeGoals: d?.homeGoals || [],
+            awayGoals: d?.awayGoals || [],
+          },
+        }));
+      })
+      .catch(() => {
+        setHighlightMap((prev) => ({
+          ...prev,
+          [m.id]: { loading: false, found: false, homeGoals: [], awayGoals: [] },
+        }));
+      });
+  };
 
   const loadMatches = async (day = matchDay) => {
     setLoadingMatches(true);
@@ -84,37 +131,22 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
       const r = await fetch(`/api/matches/today?day=${day}`);
       if (r.ok) {
         const d = await r.json();
-        setLeagues(d.leagues || []);
+        const loadedLeagues: LiveLeague[] = d.leagues || [];
+        setLeagues(loadedLeagues);
         setLastUpdate(new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }));
+        // Auto-fetch goals + video embed for finished matches (capped to first 6 for speed)
+        const finished = loadedLeagues
+          .flatMap((lg) => lg.matches)
+          .filter((m) => m.statusEnum === 3)
+          .slice(0, compact ? 3 : 8);
+        finished.forEach((m) => fetchMatchDetails(m));
       }
     } finally {
       setLoadingMatches(false);
     }
   };
 
-  const toggleHighlight = async (m: LiveMatch) => {
-    if (openHighlightId === m.id) {
-      setOpenHighlightId(null);
-      return;
-    }
-    setOpenHighlightId(m.id);
-    if (highlightMap[m.id]) return;
-
-    setHighlightMap((prev) => ({ ...prev, [m.id]: { loading: true } }));
-    try {
-      const r = await fetch(`/api/matches/highlight?slug=${encodeURIComponent(m.urlName)}&id=${encodeURIComponent(m.id)}`);
-      const d = r.ok ? await r.json() : null;
-      setHighlightMap((prev) => ({
-        ...prev,
-        [m.id]: { loading: false, found: Boolean(d?.found), embedUrl: d?.embedUrl },
-      }));
-    } catch {
-      setHighlightMap((prev) => ({ ...prev, [m.id]: { loading: false, found: false } }));
-    }
-  };
-
   useEffect(() => {
-    setOpenHighlightId(null);
     loadMatches(matchDay);
     if (matchDay === 'hoy') {
       const interval = setInterval(() => loadMatches('hoy'), 60_000);
@@ -173,6 +205,15 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
               <div className="inline-flex rounded-md border border-[#1f1f1f] bg-[#0a0a0a] p-0.5">
                 <button
                   type="button"
+                  onClick={() => setMatchDay('ayer')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    matchDay === 'ayer' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888] hover:text-[#ededed]'
+                  }`}
+                >
+                  Ayer
+                </button>
+                <button
+                  type="button"
                   onClick={() => setMatchDay('hoy')}
                   className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
                     matchDay === 'hoy' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888] hover:text-[#ededed]'
@@ -182,12 +223,12 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMatchDay('ayer')}
+                  onClick={() => setMatchDay('manana')}
                   className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                    matchDay === 'ayer' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888] hover:text-[#ededed]'
+                    matchDay === 'manana' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888] hover:text-[#ededed]'
                   }`}
                 >
-                  Ayer
+                  Mañana
                 </button>
               </div>
               <button
@@ -207,6 +248,22 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                 <PromiedosBadge />
               </a>
             </div>
+          </div>
+
+          {/* Acceso directo a las 5 grandes ligas + Argentina */}
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {BIG_LEAGUE_LINKS.map((lg) => (
+              <a
+                key={lg.label}
+                href={lg.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-md border border-[#1f1f1f] bg-[#0a0a0a] px-2.5 py-1 text-[11px] font-medium text-[#888888] transition-colors hover:border-[#3a3a3a] hover:text-white"
+              >
+                <span>{lg.label}</span>
+                <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            ))}
           </div>
 
           {loadingMatches && leagues.length === 0 ? (
@@ -298,14 +355,14 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                             </div>
 
                             <div className="flex items-center gap-3">
-                              {m.statusEnum === 3 && (
+                              {m.statusEnum === 3 && !highlightMap[m.id] && (
                                 <button
                                   type="button"
-                                  onClick={() => toggleHighlight(m)}
+                                  onClick={() => fetchMatchDetails(m)}
                                   className="inline-flex items-center gap-1 font-medium text-[#ededed] transition-colors hover:text-[#e11d48]"
                                 >
                                   <Play className="h-3 w-3 fill-current" />
-                                  <span>{openHighlightId === m.id ? 'Cerrar resumen' : 'Ver resumen'}</span>
+                                  <span>Cargar resumen y goles</span>
                                 </button>
                               )}
                               <a
@@ -320,35 +377,40 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                             </div>
                           </div>
 
-                          {openHighlightId === m.id && (
+                          {/* Goles siempre visibles para partidos finalizados */}
+                          {m.statusEnum === 3 && highlightMap[m.id] && !highlightMap[m.id].loading && (
+                            ((highlightMap[m.id].homeGoals?.length ?? 0) > 0 || (highlightMap[m.id].awayGoals?.length ?? 0) > 0) && (
+                              <div className="mt-2.5 grid grid-cols-2 gap-3 rounded-md border border-[#1a1a1a] bg-[#070707] px-3 py-2 text-[11px]">
+                                <div className="space-y-0.5 text-right text-[#a1a1a1]">
+                                  {highlightMap[m.id].homeGoals?.map((g, gi) => (
+                                    <div key={`hg-${gi}`}>
+                                      <span className="text-[#ededed]">{g.player}</span>{' '}
+                                      <span className="font-mono text-[#666666]">{g.minute}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                                <div className="space-y-0.5 border-l border-[#1f1f1f] pl-3 text-left text-[#a1a1a1]">
+                                  {highlightMap[m.id].awayGoals?.map((g, gi) => (
+                                    <div key={`ag-${gi}`}>
+                                      <span className="text-[#ededed]">{g.player}</span>{' '}
+                                      <span className="font-mono text-[#666666]">{g.minute}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )
+                          )}
+
+                          {/* Resumen YouTube embebido siempre visible (16:9 real, sin recorte) */}
+                          {m.statusEnum === 3 && highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl && (
                             <div className="mt-3 overflow-hidden rounded-md border border-[#222222] bg-black">
-                              {highlightMap[m.id]?.loading ? (
-                                <div className="p-4 text-center text-xs text-[#888888]">
-                                  Buscando resumen en Promiedos...
-                                </div>
-                              ) : highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl ? (
-                                <div className="aspect-video w-full">
-                                  <iframe
-                                    src={highlightMap[m.id].embedUrl}
-                                    title={`Resumen ${m.homeName} vs ${m.awayName}`}
-                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                    allowFullScreen
-                                    className="h-full w-full"
-                                  />
-                                </div>
-                              ) : (
-                                <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs text-[#888888]">
-                                  <span>Promiedos no tiene video embebido para este partido todavía.</span>
-                                  <a
-                                    href={m.highlightsUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 font-medium text-white hover:underline"
-                                  >
-                                    Buscar resumen en YouTube ESPN ↗
-                                  </a>
-                                </div>
-                              )}
+                              <iframe
+                                src={highlightMap[m.id].embedUrl}
+                                title={`Resumen ${m.homeName} vs ${m.awayName}`}
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                                className="h-[220px] w-full sm:h-[300px]"
+                              />
                             </div>
                           )}
                         </div>
