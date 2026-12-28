@@ -214,7 +214,7 @@ type promiedosRawGame struct {
 	URLName        string `json:"url_name"`
 	StartTime      string `json:"start_time"`
 	GameTimeDisp   string `json:"game_time_to_display"`
-	Scores         []int  `json:"scores"`
+	Scores         []float64 `json:"scores"`
 	Status         struct {
 		Enum      int    `json:"enum"`
 		Name      string `json:"name"`
@@ -239,7 +239,7 @@ func mapPromiedosGames(rawGames []promiedosRawGame, fallbackURL string) []LiveMa
 		home, away := g.Teams[0], g.Teams[1]
 		var hs, as *int
 		if len(g.Scores) >= 2 {
-			h, a := g.Scores[0], g.Scores[1]
+			h, a := int(g.Scores[0]), int(g.Scores[1])
 			hs, as = &h, &a
 		}
 		tvs := make([]string, 0, len(g.TVNetworks))
@@ -497,7 +497,7 @@ func FetchLiveMatches(day string) (*LiveMatchesResponse, error) {
 							URLName        string `json:"url_name"`
 							StartTime      string `json:"start_time"`
 							GameTimeDisp   string `json:"game_time_to_display"`
-							Scores         []int  `json:"scores"`
+							Scores         []float64 `json:"scores"`
 							Status         struct {
 								Enum      int    `json:"enum"`
 								Name      string `json:"name"`
@@ -533,7 +533,7 @@ func FetchLiveMatches(day string) (*LiveMatchesResponse, error) {
 
 			var hs, as *int
 			if len(g.Scores) >= 2 {
-				h, a := g.Scores[0], g.Scores[1]
+				h, a := int(g.Scores[0]), int(g.Scores[1])
 				hs, as = &h, &a
 			}
 
