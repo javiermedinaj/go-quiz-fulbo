@@ -57,13 +57,30 @@ interface HighlightInfo {
 }
 
 const BIG_LEAGUE_LINKS = [
-  { label: 'Premier League', href: 'https://www.promiedos.com.ar/league/premier-league/h' },
-  { label: 'LaLiga', href: 'https://www.promiedos.com.ar/league/laliga/bb' },
-  { label: 'Serie A', href: 'https://www.promiedos.com.ar/league/serie-a/bh' },
-  { label: 'Bundesliga', href: 'https://www.promiedos.com.ar/league/bundesliga/cf' },
-  { label: 'Ligue 1', href: 'https://www.promiedos.com.ar/league/ligue-1/df' },
-  { label: 'Liga Argentina', href: 'https://www.promiedos.com.ar/league/liga-profesional/hc' },
+  { key: 'premier', label: 'Premier League', href: 'https://www.promiedos.com.ar/league/premier-league/h' },
+  { key: 'laliga', label: 'LaLiga', href: 'https://www.promiedos.com.ar/league/laliga/bb' },
+  { key: 'seriea', label: 'Serie A', href: 'https://www.promiedos.com.ar/league/serie-a/bh' },
+  { key: 'bundesliga', label: 'Bundesliga', href: 'https://www.promiedos.com.ar/league/bundesliga/cf' },
+  { key: 'ligue1', label: 'Ligue 1', href: 'https://www.promiedos.com.ar/league/ligue-1/df' },
+  { key: 'argentina', label: 'Liga Argentina', href: 'https://www.promiedos.com.ar/league/liga-profesional/hc' },
 ];
+
+interface StandingRow {
+  name: string;
+  position: number;
+  points: number;
+  matches_played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goal_difference: number;
+}
+
+interface ScorerRow {
+  name: string;
+  team: string;
+  goals: number;
+}
 const TRANSFER_LEAGUES = [
   { id: 'all', label: 'General' },
   { id: 'premier', label: 'Premier' },
@@ -97,6 +114,33 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   const [matchDay, setMatchDay] = useState<'ayer' | 'hoy' | 'manana'>('ayer');
   const [highlightMap, setHighlightMap] = useState<Record<string, HighlightInfo>>({});
   const [lastUpdate, setLastUpdate] = useState<string>('');
+  const [selectedLeague, setSelectedLeague] = useState<string | null>(null);
+  const [leagueView, setLeagueView] = useState<'table' | 'scorers'>('table');
+  const [standings, setStandings] = useState<StandingRow[]>([]);
+  const [scorers, setScorers] = useState<ScorerRow[]>([]);
+  const [loadingLeague, setLoadingLeague] = useState(false);
+
+  const openLeagueInApp = async (key: string) => {
+    if (selectedLeague === key) {
+      setSelectedLeague(null);
+      return;
+    }
+    setSelectedLeague(key);
+    setLeagueView('table');
+    setLoadingLeague(true);
+    try {
+      const [tRes, sRes] = await Promise.all([
+        fetch(`/api/stats/${key}/anual`),
+        fetch(`/api/stats/${key}/goalscorer?limit=12`),
+      ]);
+      const tData = tRes.ok ? await tRes.json() : null;
+      const sData = sRes.ok ? await sRes.json() : null;
+      setStandings(tData?.table || []);
+      setScorers(sData?.scorers || []);
+    } finally {
+      setLoadingLeague(false);
+    }
+  };
 
   const fetchMatchDetails = (m: LiveMatch) => {
     setHighlightMap((prev) => {
@@ -250,21 +294,115 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
             </div>
           </div>
 
-          {/* Acceso directo a las 5 grandes ligas + Argentina */}
+          {/* Acceso in-app a tablas y goleadores de las 5 grandes ligas + Argentina */}
           <div className="mb-4 flex flex-wrap gap-1.5">
-            {BIG_LEAGUE_LINKS.map((lg) => (
-              <a
-                key={lg.label}
-                href={lg.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-md border border-[#1f1f1f] bg-[#0a0a0a] px-2.5 py-1 text-[11px] font-medium text-[#888888] transition-colors hover:border-[#3a3a3a] hover:text-white"
-              >
-                <span>{lg.label}</span>
-                <ExternalLink className="h-2.5 w-2.5" />
-              </a>
-            ))}
+            {BIG_LEAGUE_LINKS.map((lg) => {
+              const active = selectedLeague === lg.key;
+              return (
+                <button
+                  key={lg.key}
+                  type="button"
+                  onClick={() => openLeagueInApp(lg.key)}
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    active
+                      ? 'border-[#444444] bg-[#171717] text-white'
+                      : 'border-[#1f1f1f] bg-[#0a0a0a] text-[#888888] hover:border-[#3a3a3a] hover:text-white'
+                  }`}
+                >
+                  {lg.label}
+                </button>
+              );
+            })}
           </div>
+
+          {selectedLeague && (
+            <div className="mb-5 overflow-hidden rounded-lg border border-[#1f1f1f] bg-[#0a0a0a]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f1f1f] bg-[#0f0f0f] px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[#ededed]">
+                    {BIG_LEAGUE_LINKS.find((l) => l.key === selectedLeague)?.label}
+                  </span>
+                  <div className="inline-flex rounded border border-[#222222] bg-black p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setLeagueView('table')}
+                      className={`rounded px-2 py-0.5 ${leagueView === 'table' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888]'}`}
+                    >
+                      Tabla
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLeagueView('scorers')}
+                      className={`rounded px-2 py-0.5 ${leagueView === 'scorers' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888]'}`}
+                    >
+                      Goleadores
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedLeague(null)}
+                  className="text-[11px] text-[#888888] hover:text-white"
+                >
+                  Cerrar ✕
+                </button>
+              </div>
+
+              {loadingLeague ? (
+                <div className="p-5 text-xs text-[#888888]">Cargando datos de la liga...</div>
+              ) : leagueView === 'table' ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#1a1a1a] font-mono text-[10px] uppercase text-[#666666]">
+                      <tr>
+                        <th className="py-2 pl-4 pr-2">#</th>
+                        <th className="py-2 pr-3">Equipo</th>
+                        <th className="py-2 px-2 text-center">PJ</th>
+                        <th className="py-2 px-2 text-center">G</th>
+                        <th className="py-2 px-2 text-center">E</th>
+                        <th className="py-2 px-2 text-center">P</th>
+                        <th className="py-2 px-2 text-center">DG</th>
+                        <th className="py-2 pl-2 pr-4 text-right text-[#ededed]">Pts</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#151515]">
+                      {standings.map((t) => (
+                        <tr key={t.name} className="hover:bg-[#111111]">
+                          <td className="py-2 pl-4 pr-2 font-mono tabular-nums text-[#666666]">{t.position}</td>
+                          <td className="py-2 pr-3 font-medium text-[#ededed]">{t.name}</td>
+                          <td className="py-2 px-2 text-center font-mono tabular-nums text-[#888888]">{t.matches_played}</td>
+                          <td className="py-2 px-2 text-center font-mono tabular-nums text-[#888888]">{t.wins}</td>
+                          <td className="py-2 px-2 text-center font-mono tabular-nums text-[#888888]">{t.draws}</td>
+                          <td className="py-2 px-2 text-center font-mono tabular-nums text-[#888888]">{t.losses}</td>
+                          <td className="py-2 px-2 text-center font-mono tabular-nums text-[#888888]">
+                            {t.goal_difference > 0 ? `+${t.goal_difference}` : t.goal_difference}
+                          </td>
+                          <td className="py-2 pl-2 pr-4 text-right font-mono tabular-nums font-semibold text-white">
+                            {t.points}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#151515]">
+                  {scorers.map((s, idx) => (
+                    <div key={`${s.name}-${idx}`} className="flex items-center justify-between px-4 py-2.5 text-xs hover:bg-[#111111]">
+                      <div className="flex items-center gap-3">
+                        <span className="w-4 font-mono tabular-nums text-[#666666]">{idx + 1}</span>
+                        <div>
+                          <div className="font-medium text-[#ededed]">{s.name}</div>
+                          <div className="text-[11px] text-[#666666]">{s.team}</div>
+                        </div>
+                      </div>
+                      <span className="font-mono tabular-nums font-semibold text-white">{s.goals} goles</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {loadingMatches && leagues.length === 0 ? (
             <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
