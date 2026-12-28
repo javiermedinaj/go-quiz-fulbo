@@ -533,7 +533,7 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                             )
                           )}
 
-                          {m.statusEnum === 3 && highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl && (
+                          {m.statusEnum === 3 && highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl ? (
                             <div className="mt-3 overflow-hidden rounded-md border border-[#222222] bg-black">
                               <iframe
                                 src={highlightMap[m.id].embedUrl}
@@ -543,7 +543,28 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                                 className="h-[220px] w-full sm:h-[300px]"
                               />
                             </div>
-                          )}
+                          ) : m.statusEnum === 3 && highlightMap[m.id] && !highlightMap[m.id].loading ? (
+                            <div className="mt-2.5 flex flex-wrap items-center justify-end gap-3 text-[11px]">
+                              <a
+                                href={m.highlightsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[#a1a1a1] transition-colors hover:text-white"
+                              >
+                                <Play className="h-3 w-3 fill-current" />
+                                <span>Buscar resumen en YouTube ↗</span>
+                              </a>
+                              <a
+                                href={m.promiedosUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-medium text-[#22c55e] transition-colors hover:text-[#4ade80]"
+                              >
+                                <span>Ficha en Promiedos</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </div>
+                          ) : null}
                         </div>
                       ))}
                     </div>
@@ -745,7 +766,7 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                           )}
 
                           {/* Resumen YouTube embebido siempre visible (16:9 real, sin recorte) */}
-                          {m.statusEnum === 3 && highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl && (
+                          {m.statusEnum === 3 && highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl ? (
                             <div className="mt-3 overflow-hidden rounded-md border border-[#222222] bg-black">
                               <iframe
                                 src={highlightMap[m.id].embedUrl}
@@ -755,7 +776,28 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                                 className="h-[220px] w-full sm:h-[300px]"
                               />
                             </div>
-                          )}
+                          ) : m.statusEnum === 3 && highlightMap[m.id] && !highlightMap[m.id].loading ? (
+                            <div className="mt-2.5 flex flex-wrap items-center justify-end gap-3 text-[11px]">
+                              <a
+                                href={m.highlightsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[#a1a1a1] transition-colors hover:text-white"
+                              >
+                                <Play className="h-3 w-3 fill-current" />
+                                <span>Buscar resumen en YouTube ↗</span>
+                              </a>
+                              <a
+                                href={m.promiedosUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-medium text-[#22c55e] transition-colors hover:text-[#4ade80]"
+                              >
+                                <span>Ficha en Promiedos</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </div>
+                          ) : null}
                         </div>
                       );
                     })}
