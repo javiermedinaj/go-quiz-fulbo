@@ -6,6 +6,7 @@ import { ExternalLink, Play, RefreshCw, ArrowRight } from 'lucide-react';
 
 interface LiveMatch {
   id: string;
+  urlName: string;
   round: string;
   homeName: string;
   homeShort: string;
@@ -72,12 +73,15 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [loadingTransfers, setLoadingTransfers] = useState(true);
   const [loadingRumors, setLoadingRumors] = useState(true);
+  const [matchDay, setMatchDay] = useState<'hoy' | 'ayer'>('hoy');
+  const [openHighlightId, setOpenHighlightId] = useState<string | null>(null);
+  const [highlightMap, setHighlightMap] = useState<Record<string, { loading: boolean; embedUrl?: string; found?: boolean }>>({});
   const [lastUpdate, setLastUpdate] = useState<string>('');
 
-  const loadMatches = async () => {
+  const loadMatches = async (day = matchDay) => {
     setLoadingMatches(true);
     try {
-      const r = await fetch('/api/matches/today');
+      const r = await fetch(`/api/matches/today?day=${day}`);
       if (r.ok) {
         const d = await r.json();
         setLeagues(d.leagues || []);
@@ -88,18 +92,43 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
     }
   };
 
-  useEffect(() => {
-    loadMatches();
-    const interval = setInterval(loadMatches, 60_000);
+  const toggleHighlight = async (m: LiveMatch) => {
+    if (openHighlightId === m.id) {
+      setOpenHighlightId(null);
+      return;
+    }
+    setOpenHighlightId(m.id);
+    if (highlightMap[m.id]) return;
 
+    setHighlightMap((prev) => ({ ...prev, [m.id]: { loading: true } }));
+    try {
+      const r = await fetch(`/api/matches/highlight?slug=${encodeURIComponent(m.urlName)}&id=${encodeURIComponent(m.id)}`);
+      const d = r.ok ? await r.json() : null;
+      setHighlightMap((prev) => ({
+        ...prev,
+        [m.id]: { loading: false, found: Boolean(d?.found), embedUrl: d?.embedUrl },
+      }));
+    } catch {
+      setHighlightMap((prev) => ({ ...prev, [m.id]: { loading: false, found: false } }));
+    }
+  };
+
+  useEffect(() => {
+    setOpenHighlightId(null);
+    loadMatches(matchDay);
+    if (matchDay === 'hoy') {
+      const interval = setInterval(() => loadMatches('hoy'), 60_000);
+      return () => clearInterval(interval);
+    }
+  }, [matchDay]);
+
+  useEffect(() => {
     fetch('/api/transfers?mode=rumors&league=all')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.transfers) setRumors(d.transfers);
       })
       .finally(() => setLoadingRumors(false));
-
-    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -141,9 +170,29 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
             </div>
 
             <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-md border border-[#1f1f1f] bg-[#0a0a0a] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setMatchDay('hoy')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    matchDay === 'hoy' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888] hover:text-[#ededed]'
+                  }`}
+                >
+                  Hoy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMatchDay('ayer')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    matchDay === 'ayer' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888] hover:text-[#ededed]'
+                  }`}
+                >
+                  Ayer
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={loadMatches}
+                onClick={() => loadMatches(matchDay)}
                 className="inline-flex items-center gap-1.5 rounded-md border border-[#222222] bg-[#0a0a0a] px-2.5 py-1.5 text-xs font-medium text-[#a1a1a1] transition-colors hover:border-[#444444] hover:text-white"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loadingMatches ? 'animate-spin' : ''}`} />
@@ -249,26 +298,59 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                             </div>
 
                             <div className="flex items-center gap-3">
-                              <a
-                                href={m.highlightsUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[#a1a1a1] transition-colors hover:text-white"
-                              >
-                                <Play className="h-3 w-3 fill-current" />
-                                <span>Resumen ESPN</span>
-                              </a>
+                              {m.statusEnum === 3 && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleHighlight(m)}
+                                  className="inline-flex items-center gap-1 font-medium text-[#ededed] transition-colors hover:text-[#e11d48]"
+                                >
+                                  <Play className="h-3 w-3 fill-current" />
+                                  <span>{openHighlightId === m.id ? 'Cerrar resumen' : 'Ver resumen'}</span>
+                                </button>
+                              )}
                               <a
                                 href={m.promiedosUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 font-medium text-[#22c55e] transition-colors hover:text-[#4ade80]"
                               >
-                                <span>En vivo en Promiedos</span>
+                                <span>{m.statusEnum === 3 ? 'Ficha en Promiedos' : 'En vivo en Promiedos'}</span>
                                 <ExternalLink className="h-3 w-3" />
                               </a>
                             </div>
                           </div>
+
+                          {openHighlightId === m.id && (
+                            <div className="mt-3 overflow-hidden rounded-md border border-[#222222] bg-black">
+                              {highlightMap[m.id]?.loading ? (
+                                <div className="p-4 text-center text-xs text-[#888888]">
+                                  Buscando resumen en Promiedos...
+                                </div>
+                              ) : highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl ? (
+                                <div className="aspect-video w-full">
+                                  <iframe
+                                    src={highlightMap[m.id].embedUrl}
+                                    title={`Resumen ${m.homeName} vs ${m.awayName}`}
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                    allowFullScreen
+                                    className="h-full w-full"
+                                  />
+                                </div>
+                              ) : (
+                                <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs text-[#888888]">
+                                  <span>Promiedos no tiene video embebido para este partido todavía.</span>
+                                  <a
+                                    href={m.highlightsUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-medium text-white hover:underline"
+                                  >
+                                    Buscar resumen en YouTube ESPN ↗
+                                  </a>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })}

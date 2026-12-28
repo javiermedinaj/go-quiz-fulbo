@@ -12,10 +12,15 @@ import (
 	"time"
 )
 
-var nextDataRe = regexp.MustCompile(`(?s)<script id="__NEXT_DATA__" type="application/json">(.*?)</script>`)
+var (
+	nextDataRe = regexp.MustCompile(`(?s)<script id="__NEXT_DATA__" type="application/json">(.*?)</script>`)
+	videoIDRe  = regexp.MustCompile(`"video_id":"([A-Za-z0-9_-]{11})"`)
+	safeSlugRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+)
 
 type LiveMatch struct {
 	ID            string   `json:"id"`
+	URLName       string   `json:"urlName"`
 	Round         string   `json:"round"`
 	HomeName      string   `json:"homeName"`
 	HomeShort     string   `json:"homeShort"`
@@ -34,6 +39,13 @@ type LiveMatch struct {
 	HighlightsURL string   `json:"highlightsUrl"`
 }
 
+type HighlightResult struct {
+	VideoID   string `json:"videoId"`
+	EmbedURL  string `json:"embedUrl"`
+	WatchURL  string `json:"watchUrl"`
+	Found     bool   `json:"found"`
+}
+
 type LiveLeague struct {
 	Name    string      `json:"name"`
 	Matches []LiveMatch `json:"matches"`
@@ -45,23 +57,89 @@ type LiveMatchesResponse struct {
 	Leagues   []LiveLeague `json:"leagues"`
 }
 
+type liveCacheEntry struct {
+	res     *LiveMatchesResponse
+	expires time.Time
+}
+
 var (
-	liveMu      sync.RWMutex
-	liveCached  *LiveMatchesResponse
-	liveExpires time.Time
+	liveMu    sync.RWMutex
+	liveCache = make(map[string]liveCacheEntry)
+
+	highlightMu    sync.RWMutex
+	highlightCache = make(map[string]HighlightResult)
 )
 
-// FetchLiveMatches scrapes today's matches from Promiedos __NEXT_DATA__ (60s in-memory cache).
-func FetchLiveMatches() (*LiveMatchesResponse, error) {
+// FetchMatchHighlight extracts the embedded YouTube video_id from a Promiedos game page.
+func FetchMatchHighlight(slug, id string) HighlightResult {
+	if !safeSlugRe.MatchString(slug) || !safeSlugRe.MatchString(id) {
+		return HighlightResult{Found: false}
+	}
+	cacheKey := slug + "/" + id
+	highlightMu.RLock()
+	if cached, ok := highlightCache[cacheKey]; ok {
+		highlightMu.RUnlock()
+		return cached
+	}
+	highlightMu.RUnlock()
+
+	pageURL := fmt.Sprintf("https://www.promiedos.com.ar/game/%s/%s", slug, id)
+	req, err := http.NewRequest(http.MethodGet, pageURL, nil)
+	if err != nil {
+		return HighlightResult{Found: false}
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
+	req.Header.Set("Accept-Language", "es-ES,es;q=0.9")
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		return HighlightResult{Found: false}
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return HighlightResult{Found: false}
+	}
+
+	res := HighlightResult{Found: false}
+	if m := videoIDRe.FindSubmatch(body); len(m) >= 2 {
+		vid := string(m[1])
+		res = HighlightResult{
+			VideoID:  vid,
+			EmbedURL: "https://www.youtube.com/embed/" + vid,
+			WatchURL: "https://www.youtube.com/watch?v=" + vid,
+			Found:    true,
+		}
+	}
+
+	highlightMu.Lock()
+	highlightCache[cacheKey] = res
+	highlightMu.Unlock()
+	return res
+}
+
+// FetchLiveMatches scrapes today's or yesterday's matches from Promiedos __NEXT_DATA__ (60s cache).
+func FetchLiveMatches(day string) (*LiveMatchesResponse, error) {
+	normDay := "hoy"
+	targetURL := "https://www.promiedos.com.ar/"
+	if strings.EqualFold(day, "ayer") {
+		normDay = "ayer"
+		targetURL = "https://www.promiedos.com.ar/ayer"
+	}
+
 	liveMu.RLock()
-	if liveCached != nil && time.Now().Before(liveExpires) {
-		out := liveCached
+	if entry, ok := liveCache[normDay]; ok && time.Now().Before(entry.expires) {
 		liveMu.RUnlock()
-		return out, nil
+		return entry.res, nil
 	}
 	liveMu.RUnlock()
 
-	req, err := http.NewRequest(http.MethodGet, "https://www.promiedos.com.ar/", nil)
+	req, err := http.NewRequest(http.MethodGet, targetURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -165,6 +243,7 @@ func FetchLiveMatches() (*LiveMatchesResponse, error) {
 
 			matches = append(matches, LiveMatch{
 				ID:            g.ID,
+				URLName:       g.URLName,
 				Round:         g.StageRoundName,
 				HomeName:      home.Name,
 				HomeShort:     home.ShortName,
@@ -190,13 +269,12 @@ func FetchLiveMatches() (*LiveMatchesResponse, error) {
 
 	result := &LiveMatchesResponse{
 		UpdatedAt: time.Now().Format(time.RFC3339),
-		SourceURL: "https://www.promiedos.com.ar/",
+		SourceURL: targetURL,
 		Leagues:   leagues,
 	}
 
 	liveMu.Lock()
-	liveCached = result
-	liveExpires = time.Now().Add(60 * time.Second)
+	liveCache[normDay] = liveCacheEntry{res: result, expires: time.Now().Add(60 * time.Second)}
 	liveMu.Unlock()
 
 	return result, nil

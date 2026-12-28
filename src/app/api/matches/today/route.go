@@ -7,9 +7,10 @@ import (
 	"go-quiz-fulbo/internal/data"
 )
 
-func GET(w http.ResponseWriter, _ *http.Request) {
+func GET(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	res, err := data.FetchLiveMatches()
+	day := r.URL.Query().Get("day")
+	res, err := data.FetchLiveMatches(day)
 	if err != nil {
 		w.WriteHeader(http.StatusBadGateway)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
