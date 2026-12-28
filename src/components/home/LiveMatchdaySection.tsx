@@ -178,13 +178,30 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
       });
   };
 
-  const loadMatches = async (day = matchDay) => {
+  const loadMatches = async (day = matchDay, allowFallback = false) => {
     setLoadingMatches(true);
     try {
       const r = await fetch(`/api/matches/today?day=${day}`);
       if (r.ok) {
         const d = await r.json();
         const loadedLeagues: LiveLeague[] = d.leagues || [];
+
+        // If default day has no matches (e.g., off-day), auto-fallback to hoy -> manana
+        if (allowFallback && loadedLeagues.length === 0) {
+          for (const fallbackDay of ['hoy', 'manana'] as const) {
+            if (fallbackDay === day) continue;
+            const fr = await fetch(`/api/matches/today?day=${fallbackDay}`);
+            if (!fr.ok) continue;
+            const fd = await fr.json();
+            if ((fd.leagues || []).length > 0) {
+              setMatchDay(fallbackDay);
+              setLeagues(fd.leagues);
+              setLastUpdate(new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }));
+              return;
+            }
+          }
+        }
+
         setLeagues(loadedLeagues);
         setLastUpdate(new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }));
         // Auto-fetch goals + video embed for finished matches (capped to first 6 for speed)
@@ -200,9 +217,9 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   };
 
   useEffect(() => {
-    loadMatches(matchDay);
+    loadMatches(matchDay, true);
     if (matchDay === 'hoy') {
-      const interval = setInterval(() => loadMatches('hoy'), 60_000);
+      const interval = setInterval(() => loadMatches('hoy', false), 60_000);
       return () => clearInterval(interval);
     }
   }, [matchDay]);
@@ -486,15 +503,21 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
             </div>
           ) : visibleLeagues.length === 0 ? (
             <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
-              No hay partidos cargados ahora.{' '}
-              <a
-                href="https://www.promiedos.com.ar/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline text-[#ededed]"
-              >
-                Abrir Promiedos
-              </a>
+              <p>No hay partidos cargados para {matchDay === 'ayer' ? 'ayer' : matchDay === 'manana' ? 'mañana' : 'hoy'}.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(['ayer', 'hoy', 'manana'] as const)
+                  .filter((d) => d !== matchDay)
+                  .map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setMatchDay(d)}
+                      className="rounded-md border border-[#2a2a2a] bg-[#111111] px-3 py-1.5 text-xs font-medium text-[#ededed] hover:border-[#444444]"
+                    >
+                      Ver partidos de {d === 'manana' ? 'mañana' : d}
+                    </button>
+                  ))}
+              </div>
             </div>
           ) : (
             <div className="space-y-4">
