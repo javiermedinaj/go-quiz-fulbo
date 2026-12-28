@@ -116,7 +116,36 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   const [lastUpdate, setLastUpdate] = useState<string>('');
   const [selectedLeague, setSelectedLeague] = useState<string | null>(null);
   const [leagueView, setLeagueView] = useState<'fixture' | 'table' | 'scorers'>('fixture');
-  const [leagueFixture, setLeagueFixture] = useState<{ round: string; matches: LiveMatch[] } | null>(null);
+  const [leagueFixture, setLeagueFixture] = useState<{
+    round: string;
+    roundKey: string;
+    rounds: { key: string; name: string; selected: boolean }[];
+    matches: LiveMatch[];
+  } | null>(null);
+  const [loadingRound, setLoadingRound] = useState(false);
+
+  const changeLeagueRound = async (roundKey: string) => {
+    if (!selectedLeague || !roundKey) return;
+    setLoadingRound(true);
+    try {
+      const fRes = await fetch(`/api/matches/league/${selectedLeague}?round=${encodeURIComponent(roundKey)}`);
+      const fData = fRes.ok ? await fRes.json() : null;
+      if (fData) {
+        setLeagueFixture((prev) => ({
+          round: fData.round || '',
+          roundKey: fData.roundKey || roundKey,
+          rounds: prev?.rounds || fData.rounds || [],
+          matches: fData.matches || [],
+        }));
+        (fData.matches || [])
+          .filter((m: LiveMatch) => m.statusEnum === 3)
+          .slice(0, 8)
+          .forEach((m: LiveMatch) => fetchMatchDetails(m));
+      }
+    } finally {
+      setLoadingRound(false);
+    }
+  };
   const [standings, setStandings] = useState<StandingRow[]>([]);
   const [scorers, setScorers] = useState<ScorerRow[]>([]);
   const [loadingLeague, setLoadingLeague] = useState(false);
@@ -138,7 +167,16 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
       const fData = fRes.ok ? await fRes.json() : null;
       const tData = tRes.ok ? await tRes.json() : null;
       const sData = sRes.ok ? await sRes.json() : null;
-      setLeagueFixture(fData ? { round: fData.round || '', matches: fData.matches || [] } : null);
+      setLeagueFixture(
+        fData
+          ? {
+              round: fData.round || '',
+              roundKey: fData.roundKey || '',
+              rounds: fData.rounds || [],
+              matches: fData.matches || [],
+            }
+          : null
+      );
       setStandings(tData?.table || []);
       setScorers(sData?.scorers || []);
       // Preload goals & video for any finished match in the league round
@@ -385,64 +423,132 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
               {loadingLeague ? (
                 <div className="p-5 text-xs text-[#888888]">Cargando partidos, tabla y goleadores...</div>
               ) : leagueView === 'fixture' ? (
-                !leagueFixture || leagueFixture.matches.length === 0 ? (
-                  <div className="p-5 text-xs text-[#888888]">
-                    No hay partidos publicados para la fecha actual de esta liga.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-[#1a1a1a]">
-                    {leagueFixture.matches.map((m) => (
-                      <div key={m.id} className="p-4">
-                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                          <div className="flex items-center justify-end gap-2.5 text-right">
-                            <span className="text-sm font-medium text-[#ededed]">{m.homeShort || m.homeName}</span>
-                            <img
-                              src={m.homeLogo}
-                              alt={m.homeName}
-                              className="h-5 w-5 shrink-0 object-contain"
-                              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                            />
-                          </div>
-                          <div className="min-w-[82px] text-center">
-                            {m.homeScore !== null && m.awayScore !== null ? (
-                              <div className="font-mono tabular-nums text-base font-semibold text-white">
-                                {m.homeScore}–{m.awayScore}
+                <>
+                  {leagueFixture && leagueFixture.rounds.length > 0 && (
+                    <div className="flex items-center justify-between gap-2 border-b border-[#1a1a1a] bg-[#080808] px-4 py-2">
+                      {(() => {
+                        const idx = leagueFixture.rounds.findIndex((r) => r.key === leagueFixture.roundKey);
+                        const prev = idx > 0 ? leagueFixture.rounds[idx - 1] : null;
+                        const next = idx >= 0 && idx < leagueFixture.rounds.length - 1 ? leagueFixture.rounds[idx + 1] : null;
+                        return (
+                          <>
+                            <button
+                              type="button"
+                              disabled={!prev || loadingRound}
+                              onClick={() => prev && changeLeagueRound(prev.key)}
+                              className="rounded border border-[#222222] px-2.5 py-1 text-[11px] font-medium text-[#a1a1a1] hover:border-[#444444] hover:text-white disabled:opacity-30"
+                            >
+                              ← Anterior
+                            </button>
+                            <select
+                              value={leagueFixture.roundKey}
+                              onChange={(e) => changeLeagueRound(e.target.value)}
+                              disabled={loadingRound}
+                              className="rounded border border-[#222222] bg-[#111111] px-2.5 py-1 text-xs font-medium text-[#ededed] focus:border-[#444444] focus:outline-none"
+                            >
+                              {leagueFixture.rounds.map((r) => (
+                                <option key={r.key} value={r.key}>
+                                  {r.name}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={!next || loadingRound}
+                              onClick={() => next && changeLeagueRound(next.key)}
+                              className="rounded border border-[#222222] px-2.5 py-1 text-[11px] font-medium text-[#a1a1a1] hover:border-[#444444] hover:text-white disabled:opacity-30"
+                            >
+                              Siguiente →
+                            </button>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  )}
+                  {loadingRound ? (
+                    <div className="p-5 text-xs text-[#888888]">Cargando fecha...</div>
+                  ) : !leagueFixture || leagueFixture.matches.length === 0 ? (
+                    <div className="p-5 text-xs text-[#888888]">
+                      No hay partidos publicados para esta fecha.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#1a1a1a]">
+                      {leagueFixture.matches.map((m) => (
+                        <div key={m.id} className="p-4">
+                          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                            <div className="flex items-center justify-end gap-2.5 text-right">
+                              <span className="text-sm font-medium text-[#ededed]">{m.homeShort || m.homeName}</span>
+                              <img
+                                src={m.homeLogo}
+                                alt={m.homeName}
+                                className="h-5 w-5 shrink-0 object-contain"
+                                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                              />
+                            </div>
+                            <div className="min-w-[82px] text-center">
+                              {m.homeScore !== null && m.awayScore !== null ? (
+                                <div className="font-mono tabular-nums text-base font-semibold text-white">
+                                  {m.homeScore}–{m.awayScore}
+                                </div>
+                              ) : (
+                                <div className="font-mono tabular-nums text-[11px] font-medium text-[#ededed]">
+                                  {m.startTime || m.statusText}
+                                </div>
+                              )}
+                              <div className={`mt-0.5 font-mono text-[10px] ${m.statusEnum === 2 ? 'text-[#e11d48]' : 'text-[#666666]'}`}>
+                                {m.statusEnum === 2 ? `EN VIVO ${m.gameTime}` : m.statusText}
                               </div>
-                            ) : (
-                              <div className="font-mono tabular-nums text-[11px] font-medium text-[#ededed]">
-                                {m.startTime || m.statusText}
-                              </div>
-                            )}
-                            <div className={`mt-0.5 font-mono text-[10px] ${m.statusEnum === 2 ? 'text-[#e11d48]' : 'text-[#666666]'}`}>
-                              {m.statusEnum === 2 ? `EN VIVO ${m.gameTime}` : m.statusText}
+                            </div>
+                            <div className="flex items-center justify-start gap-2.5 text-left">
+                              <img
+                                src={m.awayLogo}
+                                alt={m.awayName}
+                                className="h-5 w-5 shrink-0 object-contain"
+                                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                              />
+                              <span className="text-sm font-medium text-[#ededed]">{m.awayShort || m.awayName}</span>
                             </div>
                           </div>
-                          <div className="flex items-center justify-start gap-2.5 text-left">
-                            <img
-                              src={m.awayLogo}
-                              alt={m.awayName}
-                              className="h-5 w-5 shrink-0 object-contain"
-                              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                            />
-                            <span className="text-sm font-medium text-[#ededed]">{m.awayShort || m.awayName}</span>
-                          </div>
-                        </div>
 
-                        {m.statusEnum === 3 && highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl && (
-                          <div className="mt-3 overflow-hidden rounded-md border border-[#222222] bg-black">
-                            <iframe
-                              src={highlightMap[m.id].embedUrl}
-                              title={`Resumen ${m.homeName} vs ${m.awayName}`}
-                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                              allowFullScreen
-                              className="h-[220px] w-full sm:h-[300px]"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )
+                          {m.statusEnum === 3 && highlightMap[m.id] && !highlightMap[m.id].loading && (
+                            ((highlightMap[m.id].homeGoals?.length ?? 0) > 0 || (highlightMap[m.id].awayGoals?.length ?? 0) > 0) && (
+                              <div className="mt-2.5 grid grid-cols-2 gap-3 rounded-md border border-[#1a1a1a] bg-[#070707] px-3 py-2 text-[11px]">
+                                <div className="space-y-0.5 text-right text-[#a1a1a1]">
+                                  {highlightMap[m.id].homeGoals?.map((g, gi) => (
+                                    <div key={`lhg-${gi}`}>
+                                      <span className="text-[#ededed]">{g.player}</span>{' '}
+                                      <span className="font-mono text-[#666666]">{g.minute}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                                <div className="space-y-0.5 border-l border-[#1f1f1f] pl-3 text-left text-[#a1a1a1]">
+                                  {highlightMap[m.id].awayGoals?.map((g, gi) => (
+                                    <div key={`lag-${gi}`}>
+                                      <span className="text-[#ededed]">{g.player}</span>{' '}
+                                      <span className="font-mono text-[#666666]">{g.minute}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )
+                          )}
+
+                          {m.statusEnum === 3 && highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl && (
+                            <div className="mt-3 overflow-hidden rounded-md border border-[#222222] bg-black">
+                              <iframe
+                                src={highlightMap[m.id].embedUrl}
+                                title={`Resumen ${m.homeName} vs ${m.awayName}`}
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                                className="h-[220px] w-full sm:h-[300px]"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
               ) : leagueView === 'table' ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">

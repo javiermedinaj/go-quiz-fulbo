@@ -9,8 +9,9 @@ import (
 
 func GET(w http.ResponseWriter, r *http.Request) {
 	league := r.PathValue("league")
+	roundKey := r.URL.Query().Get("round")
 	w.Header().Set("Content-Type", "application/json")
-	res, err := data.FetchLeagueFixture(league)
+	res, err := data.FetchLeagueFixture(league, roundKey)
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})

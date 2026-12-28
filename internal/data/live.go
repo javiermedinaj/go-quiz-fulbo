@@ -171,22 +171,31 @@ func FetchMatchHighlight(slug, id string) HighlightResult {
 
 var leaguePromiedosURLs = map[string]struct {
 	Name string
+	Code string
 	URL  string
 }{
-	"premier":    {Name: "Premier League", URL: "https://www.promiedos.com.ar/league/premier-league/h"},
-	"laliga":     {Name: "LaLiga", URL: "https://www.promiedos.com.ar/league/laliga/bb"},
-	"seriea":     {Name: "Serie A", URL: "https://www.promiedos.com.ar/league/serie-a/bh"},
-	"bundesliga": {Name: "Bundesliga", URL: "https://www.promiedos.com.ar/league/bundesliga/cf"},
-	"ligue1":     {Name: "Ligue 1", URL: "https://www.promiedos.com.ar/league/ligue-1/df"},
-	"argentina":  {Name: "Liga Argentina", URL: "https://www.promiedos.com.ar/league/liga-profesional/hc"},
+	"premier":    {Name: "Premier League", Code: "h", URL: "https://www.promiedos.com.ar/league/premier-league/h"},
+	"laliga":     {Name: "LaLiga", Code: "bb", URL: "https://www.promiedos.com.ar/league/laliga/bb"},
+	"seriea":     {Name: "Serie A", Code: "bh", URL: "https://www.promiedos.com.ar/league/serie-a/bh"},
+	"bundesliga": {Name: "Bundesliga", Code: "cf", URL: "https://www.promiedos.com.ar/league/bundesliga/cf"},
+	"ligue1":     {Name: "Ligue 1", Code: "df", URL: "https://www.promiedos.com.ar/league/ligue-1/df"},
+	"argentina":  {Name: "Liga Argentina", Code: "hc", URL: "https://www.promiedos.com.ar/league/liga-profesional/hc"},
+}
+
+type RoundOption struct {
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Selected bool   `json:"selected"`
 }
 
 type LeagueFixtureResponse struct {
-	League    string      `json:"league"`
-	Name      string      `json:"name"`
-	Round     string      `json:"round"`
-	Matches   []LiveMatch `json:"matches"`
-	UpdatedAt string      `json:"updatedAt"`
+	League    string        `json:"league"`
+	Name      string        `json:"name"`
+	Round     string        `json:"round"`
+	RoundKey  string        `json:"roundKey"`
+	Rounds    []RoundOption `json:"rounds"`
+	Matches   []LiveMatch   `json:"matches"`
+	UpdatedAt string        `json:"updatedAt"`
 }
 
 type leagueFixtureCacheEntry struct {
@@ -199,108 +208,29 @@ var (
 	fixtureCache = make(map[string]leagueFixtureCacheEntry)
 )
 
-// FetchLeagueFixture scrapes the currently selected matchday (Fecha) games for a specific league.
-func FetchLeagueFixture(league string) (*LeagueFixtureResponse, error) {
-	key := strings.ToLower(strings.TrimSpace(league))
-	meta, ok := leaguePromiedosURLs[key]
-	if !ok {
-		return nil, fmt.Errorf("unsupported league: %s", league)
-	}
+type promiedosRawGame struct {
+	ID             string `json:"id"`
+	StageRoundName string `json:"stage_round_name"`
+	URLName        string `json:"url_name"`
+	StartTime      string `json:"start_time"`
+	GameTimeDisp   string `json:"game_time_to_display"`
+	Scores         []int  `json:"scores"`
+	Status         struct {
+		Enum      int    `json:"enum"`
+		Name      string `json:"name"`
+		ShortName string `json:"short_name"`
+	} `json:"status"`
+	Teams []struct {
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		ShortName string `json:"short_name"`
+	} `json:"teams"`
+	TVNetworks []struct {
+		Name string `json:"name"`
+	} `json:"tv_networks"`
+}
 
-	fixtureMu.RLock()
-	if entry, found := fixtureCache[key]; found && time.Now().Before(entry.expires) {
-		fixtureMu.RUnlock()
-		return entry.res, nil
-	}
-	fixtureMu.RUnlock()
-
-	req, err := http.NewRequest(http.MethodGet, meta.URL, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
-	req.Header.Set("Accept-Language", "es-ES,es;q=0.9")
-
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("promiedos returned status %d", resp.StatusCode)
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	m := nextDataRe.FindSubmatch(body)
-	if len(m) < 2 {
-		return nil, fmt.Errorf("__NEXT_DATA__ not found")
-	}
-
-	type rawGame struct {
-		ID             string `json:"id"`
-		StageRoundName string `json:"stage_round_name"`
-		URLName        string `json:"url_name"`
-		StartTime      string `json:"start_time"`
-		GameTimeDisp   string `json:"game_time_to_display"`
-		Scores         []int  `json:"scores"`
-		Status         struct {
-			Enum      int    `json:"enum"`
-			Name      string `json:"name"`
-			ShortName string `json:"short_name"`
-		} `json:"status"`
-		Teams []struct {
-			ID        string `json:"id"`
-			Name      string `json:"name"`
-			ShortName string `json:"short_name"`
-		} `json:"teams"`
-		TVNetworks []struct {
-			Name string `json:"name"`
-		} `json:"tv_networks"`
-	}
-
-	var nd struct {
-		Props struct {
-			PageProps struct {
-				Data struct {
-					Games struct {
-						Filters []struct {
-							Name     string    `json:"name"`
-							Selected bool      `json:"selected"`
-							Games    []rawGame `json:"games"`
-						} `json:"filters"`
-					} `json:"games"`
-				} `json:"data"`
-			} `json:"pageProps"`
-		} `json:"props"`
-	}
-	if err := json.Unmarshal(m[1], &nd); err != nil {
-		return nil, err
-	}
-
-	roundName := ""
-	var rawGames []rawGame
-	for _, f := range nd.Props.PageProps.Data.Games.Filters {
-		if f.Selected && len(f.Games) > 0 {
-			roundName = f.Name
-			rawGames = f.Games
-			break
-		}
-	}
-	if len(rawGames) == 0 {
-		for _, f := range nd.Props.PageProps.Data.Games.Filters {
-			if len(f.Games) > 0 {
-				roundName = f.Name
-				rawGames = f.Games
-				break
-			}
-		}
-	}
-
+func mapPromiedosGames(rawGames []promiedosRawGame, fallbackURL string) []LiveMatch {
 	matches := make([]LiveMatch, 0, len(rawGames))
 	for _, g := range rawGames {
 		if len(g.Teams) < 2 {
@@ -325,7 +255,7 @@ func FetchLeagueFixture(league string) (*LeagueFixtureResponse, error) {
 		if statusText == "" {
 			statusText = g.Status.Name
 		}
-		promURL := meta.URL
+		promURL := fallbackURL
 		if g.URLName != "" && g.ID != "" {
 			promURL = fmt.Sprintf("https://www.promiedos.com.ar/game/%s/%s", g.URLName, g.ID)
 		}
@@ -351,17 +281,159 @@ func FetchLeagueFixture(league string) (*LeagueFixtureResponse, error) {
 			HighlightsURL: "https://www.youtube.com/results?search_query=" + url.QueryEscape(ytQuery),
 		})
 	}
+	return matches
+}
+
+// FetchLeagueFixture scrapes a league's rounds and either the current round or a requested roundKey.
+func FetchLeagueFixture(league, roundKey string) (*LeagueFixtureResponse, error) {
+	key := strings.ToLower(strings.TrimSpace(league))
+	meta, ok := leaguePromiedosURLs[key]
+	if !ok {
+		return nil, fmt.Errorf("unsupported league: %s", league)
+	}
+	cleanRound := strings.TrimSpace(roundKey)
+	if cleanRound != "" && !safeSlugRe.MatchString(cleanRound) {
+		return nil, fmt.Errorf("invalid round key")
+	}
+
+	cacheKey := key + ":" + cleanRound
+	fixtureMu.RLock()
+	if entry, found := fixtureCache[cacheKey]; found && time.Now().Before(entry.expires) {
+		fixtureMu.RUnlock()
+		return entry.res, nil
+	}
+	fixtureMu.RUnlock()
+
+	client := &http.Client{Timeout: 10 * time.Second}
+
+	// If a specific round is requested, fetch the lightweight JSON endpoint directly.
+	if cleanRound != "" {
+		apiURL := fmt.Sprintf("https://api.promiedos.com.ar/league/games/%s/%s", meta.Code, cleanRound)
+		req, err := http.NewRequest(http.MethodGet, apiURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
+		req.Header.Set("Referer", "https://www.promiedos.com.ar/")
+		req.Header.Set("Origin", "https://www.promiedos.com.ar")
+
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("promiedos round API returned status %d", resp.StatusCode)
+		}
+		var payload struct {
+			Games []promiedosRawGame `json:"games"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+			return nil, err
+		}
+		roundName := ""
+		if len(payload.Games) > 0 {
+			roundName = payload.Games[0].StageRoundName
+		}
+		res := &LeagueFixtureResponse{
+			League:    key,
+			Name:      meta.Name,
+			Round:     roundName,
+			RoundKey:  cleanRound,
+			Matches:   mapPromiedosGames(payload.Games, meta.URL),
+			UpdatedAt: time.Now().Format(time.RFC3339),
+		}
+		fixtureMu.Lock()
+		fixtureCache[cacheKey] = leagueFixtureCacheEntry{res: res, expires: time.Now().Add(2 * time.Minute)}
+		fixtureMu.Unlock()
+		return res, nil
+	}
+
+	req, err := http.NewRequest(http.MethodGet, meta.URL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
+	req.Header.Set("Accept-Language", "es-ES,es;q=0.9")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("promiedos returned status %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	m := nextDataRe.FindSubmatch(body)
+	if len(m) < 2 {
+		return nil, fmt.Errorf("__NEXT_DATA__ not found")
+	}
+
+	var nd struct {
+		Props struct {
+			PageProps struct {
+				Data struct {
+					Games struct {
+						Filters []struct {
+							Key      string             `json:"key"`
+							Name     string             `json:"name"`
+							Selected bool               `json:"selected"`
+							Games    []promiedosRawGame `json:"games"`
+						} `json:"filters"`
+					} `json:"games"`
+				} `json:"data"`
+			} `json:"pageProps"`
+		} `json:"props"`
+	}
+	if err := json.Unmarshal(m[1], &nd); err != nil {
+		return nil, err
+	}
+
+	rounds := make([]RoundOption, 0, len(nd.Props.PageProps.Data.Games.Filters))
+	roundName := ""
+	selectedKey := ""
+	var rawGames []promiedosRawGame
+
+	for _, f := range nd.Props.PageProps.Data.Games.Filters {
+		if f.Key == "" || f.Key == "latest" {
+			continue
+		}
+		rounds = append(rounds, RoundOption{Key: f.Key, Name: f.Name, Selected: f.Selected})
+		if f.Selected && len(f.Games) > 0 {
+			roundName = f.Name
+			selectedKey = f.Key
+			rawGames = f.Games
+		}
+	}
+	if len(rawGames) == 0 {
+		for _, f := range nd.Props.PageProps.Data.Games.Filters {
+			if len(f.Games) > 0 {
+				roundName = f.Name
+				selectedKey = f.Key
+				rawGames = f.Games
+				break
+			}
+		}
+	}
 
 	res := &LeagueFixtureResponse{
 		League:    key,
 		Name:      meta.Name,
 		Round:     roundName,
-		Matches:   matches,
+		RoundKey:  selectedKey,
+		Rounds:    rounds,
+		Matches:   mapPromiedosGames(rawGames, meta.URL),
 		UpdatedAt: time.Now().Format(time.RFC3339),
 	}
 
 	fixtureMu.Lock()
-	fixtureCache[key] = leagueFixtureCacheEntry{res: res, expires: time.Now().Add(2 * time.Minute)}
+	fixtureCache[cacheKey] = leagueFixtureCacheEntry{res: res, expires: time.Now().Add(2 * time.Minute)}
 	fixtureMu.Unlock()
 	return res, nil
 }
