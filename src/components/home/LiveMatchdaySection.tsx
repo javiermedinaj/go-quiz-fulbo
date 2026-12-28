@@ -115,7 +115,8 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   const [highlightMap, setHighlightMap] = useState<Record<string, HighlightInfo>>({});
   const [lastUpdate, setLastUpdate] = useState<string>('');
   const [selectedLeague, setSelectedLeague] = useState<string | null>(null);
-  const [leagueView, setLeagueView] = useState<'table' | 'scorers'>('table');
+  const [leagueView, setLeagueView] = useState<'fixture' | 'table' | 'scorers'>('fixture');
+  const [leagueFixture, setLeagueFixture] = useState<{ round: string; matches: LiveMatch[] } | null>(null);
   const [standings, setStandings] = useState<StandingRow[]>([]);
   const [scorers, setScorers] = useState<ScorerRow[]>([]);
   const [loadingLeague, setLoadingLeague] = useState(false);
@@ -126,17 +127,25 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
       return;
     }
     setSelectedLeague(key);
-    setLeagueView('table');
+    setLeagueView('fixture');
     setLoadingLeague(true);
     try {
-      const [tRes, sRes] = await Promise.all([
+      const [fRes, tRes, sRes] = await Promise.all([
+        fetch(`/api/matches/league/${key}`),
         fetch(`/api/stats/${key}/anual`),
         fetch(`/api/stats/${key}/goalscorer?limit=12`),
       ]);
+      const fData = fRes.ok ? await fRes.json() : null;
       const tData = tRes.ok ? await tRes.json() : null;
       const sData = sRes.ok ? await sRes.json() : null;
+      setLeagueFixture(fData ? { round: fData.round || '', matches: fData.matches || [] } : null);
       setStandings(tData?.table || []);
       setScorers(sData?.scorers || []);
+      // Preload goals & video for any finished match in the league round
+      (fData?.matches || [])
+        .filter((m: LiveMatch) => m.statusEnum === 3)
+        .slice(0, 6)
+        .forEach((m: LiveMatch) => fetchMatchDetails(m));
     } finally {
       setLoadingLeague(false);
     }
@@ -318,11 +327,19 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
           {selectedLeague && (
             <div className="mb-5 overflow-hidden rounded-lg border border-[#1f1f1f] bg-[#0a0a0a]">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f1f1f] bg-[#0f0f0f] px-4 py-2.5">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-[#ededed]">
                     {BIG_LEAGUE_LINKS.find((l) => l.key === selectedLeague)?.label}
+                    {leagueFixture?.round && leagueView === 'fixture' ? ` · ${leagueFixture.round}` : ''}
                   </span>
                   <div className="inline-flex rounded border border-[#222222] bg-black p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setLeagueView('fixture')}
+                      className={`rounded px-2 py-0.5 ${leagueView === 'fixture' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888]'}`}
+                    >
+                      Partidos
+                    </button>
                     <button
                       type="button"
                       onClick={() => setLeagueView('table')}
@@ -349,7 +366,66 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
               </div>
 
               {loadingLeague ? (
-                <div className="p-5 text-xs text-[#888888]">Cargando datos de la liga...</div>
+                <div className="p-5 text-xs text-[#888888]">Cargando partidos, tabla y goleadores...</div>
+              ) : leagueView === 'fixture' ? (
+                !leagueFixture || leagueFixture.matches.length === 0 ? (
+                  <div className="p-5 text-xs text-[#888888]">
+                    No hay partidos publicados para la fecha actual de esta liga.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#1a1a1a]">
+                    {leagueFixture.matches.map((m) => (
+                      <div key={m.id} className="p-4">
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                          <div className="flex items-center justify-end gap-2.5 text-right">
+                            <span className="text-sm font-medium text-[#ededed]">{m.homeShort || m.homeName}</span>
+                            <img
+                              src={m.homeLogo}
+                              alt={m.homeName}
+                              className="h-5 w-5 shrink-0 object-contain"
+                              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                            />
+                          </div>
+                          <div className="min-w-[82px] text-center">
+                            {m.homeScore !== null && m.awayScore !== null ? (
+                              <div className="font-mono tabular-nums text-base font-semibold text-white">
+                                {m.homeScore}–{m.awayScore}
+                              </div>
+                            ) : (
+                              <div className="font-mono tabular-nums text-[11px] font-medium text-[#ededed]">
+                                {m.startTime || m.statusText}
+                              </div>
+                            )}
+                            <div className={`mt-0.5 font-mono text-[10px] ${m.statusEnum === 2 ? 'text-[#e11d48]' : 'text-[#666666]'}`}>
+                              {m.statusEnum === 2 ? `EN VIVO ${m.gameTime}` : m.statusText}
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-start gap-2.5 text-left">
+                            <img
+                              src={m.awayLogo}
+                              alt={m.awayName}
+                              className="h-5 w-5 shrink-0 object-contain"
+                              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                            />
+                            <span className="text-sm font-medium text-[#ededed]">{m.awayShort || m.awayName}</span>
+                          </div>
+                        </div>
+
+                        {m.statusEnum === 3 && highlightMap[m.id]?.found && highlightMap[m.id]?.embedUrl && (
+                          <div className="mt-3 overflow-hidden rounded-md border border-[#222222] bg-black">
+                            <iframe
+                              src={highlightMap[m.id].embedUrl}
+                              title={`Resumen ${m.homeName} vs ${m.awayName}`}
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                              allowFullScreen
+                              className="h-[220px] w-full sm:h-[300px]"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )
               ) : leagueView === 'table' ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -404,7 +480,7 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
             </div>
           )}
 
-          {loadingMatches && leagues.length === 0 ? (
+          {!selectedLeague && (loadingMatches && leagues.length === 0 ? (
             <div className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-6 text-sm text-[#888888]">
               Cargando agenda desde Promiedos...
             </div>
@@ -558,7 +634,7 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                 </div>
               ))}
             </div>
-          )}
+          ))}
 
           {compact && (
             <div className="mt-4">
