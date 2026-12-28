@@ -1,63 +1,48 @@
 import Link from 'next/link';
-import { Clock, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 
 export interface QuizType {
   id: string;
+  index: string;
   title: string;
   description: string;
   image: string;
   estimatedTime: string;
-  badge?: string;
-  featured?: boolean;
+  tag: string;
 }
 
-interface QuizCardProps {
-  quiz: QuizType;
-}
-
-const QuizCard = ({ quiz }: QuizCardProps) => {
+const QuizCard = ({ quiz }: { quiz: QuizType }) => {
   return (
     <Link
       href={`/${quiz.id}`}
-      className={`group surface-card relative flex flex-col overflow-hidden rounded-3xl transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-emerald-950/50 ${
-        quiz.featured ? 'md:col-span-2 lg:col-span-2 min-h-[360px]' : 'min-h-[300px]'
-      }`}
+      className="group flex flex-col border border-[rgba(244,242,236,0.12)] bg-[#131816] transition-colors hover:border-[#f4f2ec]"
     >
-      <div className="relative h-52 flex-1 overflow-hidden sm:h-56">
+      <div className="relative h-44 overflow-hidden border-b border-[rgba(244,242,236,0.12)]">
         <img
           src={quiz.image}
           alt={quiz.title}
-          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+          className="h-full w-full object-cover grayscale-[35%] transition-all duration-500 group-hover:scale-105 group-hover:grayscale-0"
         />
-        <div
-          className="absolute inset-0 bg-gradient-to-t from-[#09120e] via-[#09120e]/35 to-transparent"
-          aria-hidden="true"
-        />
-
-        {quiz.badge && (
-          <span className="absolute left-4 top-4 rounded-full border border-emerald-400/35 bg-[#07110d]/85 px-3 py-1 text-xs font-semibold text-emerald-300 backdrop-blur-sm">
-            {quiz.badge}
-          </span>
-        )}
+        <div className="absolute left-3 top-3 bg-[#0c0f0e]/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#f4f2ec]">
+          {quiz.index} · {quiz.tag}
+        </div>
       </div>
 
-      <div className="relative flex flex-col justify-between gap-4 p-6">
+      <div className="flex flex-1 flex-col justify-between p-5">
         <div>
-          <h3 className="font-display text-2xl font-bold tracking-tight text-[#eef5f0] transition-colors group-hover:text-emerald-300">
+          <h3 className="font-display text-2xl uppercase tracking-wide text-[#f4f2ec] transition-colors group-hover:text-[#22c55e]">
             {quiz.title}
           </h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#9cb2a6]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#9a9e99]">
             {quiz.description}
           </p>
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/10 pt-4">
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8ba195]">
-            <Clock className="h-3.5 w-3.5" />
-            <span>{quiz.estimatedTime}</span>
-          </div>
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-emerald-300 transition-all duration-200 group-hover:border-emerald-400 group-hover:bg-emerald-500 group-hover:text-[#04110b]">
-            <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+        <div className="mt-5 flex items-center justify-between border-t border-[rgba(244,242,236,0.1)] pt-3 text-[11px] font-bold uppercase tracking-wider text-[#9a9e99]">
+          <span className="tabular-nums">{quiz.estimatedTime}</span>
+          <span className="inline-flex items-center gap-1 text-[#f4f2ec] group-hover:text-[#22c55e]">
+            Jugar
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
         </div>
       </div>

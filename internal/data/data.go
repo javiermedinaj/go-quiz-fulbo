@@ -399,3 +399,8 @@ func GetRandomB2BGame() (*B2BGame, error) {
 func GetB2BPlayersJSON() ([]byte, error) {
 	return fs.ReadFile(embeddedFS, "json/b2b/players/players.json")
 }
+
+// GetB2BGameDataJSON returns raw gameData.json (91 category definitions) for Box2Box.
+func GetB2BGameDataJSON() ([]byte, error) {
+	return fs.ReadFile(embeddedFS, "json/b2b/gameData.json")
+}

@@ -328,7 +328,7 @@ const AgeQuiz = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#070c0a]">
+      <div className="min-h-screen bg-[#0c0f0e]">
         <div className="max-w-4xl mx-auto px-4 py-12">
           <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-8 text-center">
             <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-500 mx-auto mb-4"></div>
@@ -340,7 +340,7 @@ const AgeQuiz = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#070c0a]">
+    <div className="min-h-screen bg-[#0c0f0e]">
       <div className="max-w-4xl mx-auto px-4 py-8">
         {/* Header */}
         <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-6 mb-8">
