@@ -4,37 +4,59 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"futbol912.com/premier"
 )
 
+func getenvDefault(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
+}
+
 func main() {
+	seasonID := getenvDefault("SEASON_ID", "2026")
+	delaySec, err := strconv.Atoi(getenvDefault("DELAY_SECONDS", "5"))
+	if err != nil || delaySec < 0 {
+		delaySec = 5
+	}
+	delay := time.Duration(delaySec) * time.Second
+
 	args := os.Args[1:]
 	if len(args) > 0 && strings.ToLower(args[0]) == "competition" {
-		// Minimal hardcoded list of 20 Premier clubs (season 2025) — slugs and ids
-		teams := []struct{ Slug, URL string }{
-			{"fc-arsenal", "https://www.transfermarkt.com/fc-arsenal/kader/verein/11/saison_id/2025"},
-			{"manchester-city", "https://www.transfermarkt.com/manchester-city/kader/verein/281/saison_id/2025"},
-			{"manchester-united", "https://www.transfermarkt.com/manchester-united/kader/verein/985/saison_id/2025"},
-			{"fc-chelsea", "https://www.transfermarkt.com/fc-chelsea/kader/verein/631/saison_id/2025"},
-			{"fc-liverpool", "https://www.transfermarkt.com/fc-liverpool/kader/verein/31/saison_id/2025"},
-			{"tottenham-hotspur", "https://www.transfermarkt.com/tottenham-hotspur/kader/verein/148/saison_id/2025"},
-			{"aston-villa", "https://www.transfermarkt.com/aston-villa/kader/verein/405/saison_id/2025"},
-			{"newcastle-united", "https://www.transfermarkt.com/newcastle-united/kader/verein/762/saison_id/2025"},
-			{"brighton-amp-hove-albion", "https://www.transfermarkt.com/brighton-amp-hove-albion/kader/verein/1237/saison_id/2025"},
-			{"nottingham-forest", "https://www.transfermarkt.com/nottingham-forest/kader/verein/703/saison_id/2025"},
-			{"wolverhampton-wanderers", "https://www.transfermarkt.com/wolverhampton-wanderers/kader/verein/543/saison_id/2025"},
-			{"fc-fulham", "https://www.transfermarkt.com/fc-fulham/kader/verein/931/saison_id/2025"},
-			{"leeds-united", "https://www.transfermarkt.com/leeds-united/kader/verein/399/saison_id/2025"},
-			{"afc-bournemouth", "https://www.transfermarkt.com/afc-bournemouth/kader/verein/989/saison_id/2025"},
-			{"fc-brentford", "https://www.transfermarkt.com/fc-brentford/kader/verein/1148/saison_id/2025"},
-			{"crystal-palace", "https://www.transfermarkt.com/crystal-palace/kader/verein/873/saison_id/2025"},
-			{"fc-burnley", "https://www.transfermarkt.com/fc-burnley/kader/verein/1132/saison_id/2025"},
-			{"afc-sunderland", "https://www.transfermarkt.com/afc-sunderland/kader/verein/289/saison_id/2025"},
-			{"west-ham-united", "https://www.transfermarkt.com/west-ham-united/kader/verein/379/saison_id/2025"},
-			{"leicester-city", "https://www.transfermarkt.com/leicester-city/kader/verein/452/saison_id/2025"},
+		// 20 Premier League clubs (season configurable via SEASON_ID, default 2026)
+		teamDefs := []struct{ Slug, ID string }{
+			{"fc-arsenal", "11"},
+			{"manchester-city", "281"},
+			{"manchester-united", "985"},
+			{"fc-chelsea", "631"},
+			{"fc-liverpool", "31"},
+			{"tottenham-hotspur", "148"},
+			{"aston-villa", "405"},
+			{"newcastle-united", "762"},
+			{"brighton-amp-hove-albion", "1237"},
+			{"nottingham-forest", "703"},
+			{"wolverhampton-wanderers", "543"},
+			{"fc-fulham", "931"},
+			{"leeds-united", "399"},
+			{"afc-bournemouth", "989"},
+			{"fc-brentford", "1148"},
+			{"crystal-palace", "873"},
+			{"fc-burnley", "1132"},
+			{"afc-sunderland", "289"},
+			{"west-ham-united", "379"},
+			{"leicester-city", "452"},
+		}
+		teams := make([]struct{ Slug, URL string }, 0, len(teamDefs))
+		for _, td := range teamDefs {
+			teams = append(teams, struct{ Slug, URL string }{
+				Slug: td.Slug,
+				URL:  fmt.Sprintf("https://www.transfermarkt.com/%s/kader/verein/%s/saison_id/%s", td.Slug, td.ID, seasonID),
+			})
 		}
 
 		for _, t := range teams {
@@ -64,15 +86,17 @@ func main() {
 					fmt.Println("Saved", out, "players:", len(players))
 				}
 			}
-			// long polite delay between teams to avoid blocks
-			fmt.Println("waiting 40s before next team...")
-			time.Sleep(40 * time.Second)
+			// polite delay between teams to avoid blocks
+			if delay > 0 {
+				fmt.Printf("waiting %s before next team...\n", delay)
+				time.Sleep(delay)
+			}
 		}
 		os.Exit(0)
 	}
 
-	// Arsenal Transfermarkt club squad (example) - season 2025 (URL provided)
-	url := "https://www.transfermarkt.com/fc-arsenal/kader/verein/11/saison_id/2025"
+	// Single club test (Arsenal)
+	url := fmt.Sprintf("https://www.transfermarkt.com/fc-arsenal/kader/verein/11/saison_id/%s", seasonID)
 	fmt.Println("Scraping:", url)
 	players, err := premier.ScrapeClubRoster(url)
 	if err != nil {
