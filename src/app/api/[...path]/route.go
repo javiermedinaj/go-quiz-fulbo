@@ -169,6 +169,14 @@ func GET(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age=120, s-maxage=120, stale-while-revalidate=300")
 		writeJSON(w, http.StatusOK, res)
 
+	case p == "missing-11/random":
+		res, err := data.GetRandomMissing11()
+		if err != nil {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, res)
+
 	case p == "transfers":
 		res, err := data.FetchTopTransfers(r.URL.Query().Get("mode"), r.URL.Query().Get("league"))
 		if err != nil {

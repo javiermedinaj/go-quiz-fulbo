@@ -32,4 +32,9 @@ func TestEmbeddedDatasetsLoad(t *testing.T) {
 	if err != nil || len(raw) == 0 {
 		t.Fatalf("expected b2b players json, got len=%d err=%v", len(raw), err)
 	}
+
+	m11, err := GetRandomMissing11()
+	if err != nil || m11.ID <= 0 || len(m11.GameData) == 0 {
+		t.Fatalf("expected random missing-11 match, got %+v err=%v", m11, err)
+	}
 }

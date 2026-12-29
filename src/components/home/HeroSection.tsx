@@ -16,7 +16,7 @@ const HeroSection = () => {
           </h1>
 
           <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[#888888]">
-            Seis juegos con datos de las 5 grandes ligas, resultados vía Promiedos, resúmenes de ESPN y fichajes de Transfermarkt en un solo lugar.
+            Siete juegos con datos de las 5 grandes ligas, resultados vía Promiedos, resúmenes de ESPN y fichajes de Transfermarkt en un solo lugar.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">

@@ -14,6 +14,7 @@ const menuItems = [
   { href: '/stats-quiz', label: 'Estadísticas' },
   { href: '/questions', label: 'Preguntas' },
   { href: '/b2b-game', label: 'Box2Box' },
+  { href: '/missing-11', label: 'Missing 11' },
 ];
 
 export function Header() {

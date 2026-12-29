@@ -141,6 +141,23 @@ async function updatePromiedosStats() {
   }
 }
 
+async function updateMissing11() {
+  const dir = path.join(ROOT, 'internal/data/json/missing11');
+  fs.mkdirSync(dir, { recursive: true });
+  const existing = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => Number(f.replace('.json', ''))).filter(Boolean);
+  const maxId = existing.length ? Math.max(...existing) : 520;
+  let added = 0;
+  for (let id = maxId + 1; id <= maxId + 14; id++) {
+    const item = await fetchJSON(`https://playfootball.games/api/missing-11/${id}.json?v=020826`);
+    if (item?.gameData?.team && item?.gameData?.players) {
+      fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(item));
+      added++;
+    }
+  }
+  console.log(`Missing 11 new matches added: ${added}`);
+}
+
 await updateB2B();
 await updateQuestions();
+await updateMissing11();
 await updatePromiedosStats();

@@ -55,6 +55,15 @@ const quizTypes: QuizType[] = [
     estimatedTime: '2 min',
     tag: 'Lista',
   },
+  {
+    id: 'missing-11',
+    index: '07',
+    title: 'Missing 11',
+    description: 'Completá los 11 titulares de partidos clásicos por dorsal, goles y formación.',
+    image: '/pele.png',
+    estimatedTime: '3 min',
+    tag: 'Once',
+  },
 ];
 
 const QuizGrid = () => {
@@ -65,7 +74,7 @@ const QuizGrid = () => {
           Modos de juego
         </h2>
         <span className="font-mono text-xs text-[#666666]">
-          6 disponibles
+          7 disponibles
         </span>
       </div>
 

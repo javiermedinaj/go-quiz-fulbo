@@ -1,6 +1,9 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
 import { useBingoGame } from '@/hooks/useBingoGame';
 
 import {
@@ -12,6 +15,7 @@ import {
 } from '@/components/bingo';
 
 const BingoGame: React.FC = () => {
+  const router = useRouter();
   const {
     currentPlayer,
     bingoBoard,
@@ -24,8 +28,6 @@ const BingoGame: React.FC = () => {
     loading,
     gameErrors,
     feedback,
-    
-
     startGame,
     handleCategoryClick,
     skipPlayer
@@ -33,39 +35,42 @@ const BingoGame: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black">
-        <div className="max-w-6xl mx-auto px-4 py-12">
-          <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-8 text-center">
-            <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-500 mx-auto mb-4"></div>
-            <p className="text-white/70 text-lg">Cargando jugadores...</p>
-          </div>
+      <div className="min-h-screen bg-black px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-5xl rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] p-12 text-center">
+          <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-2 border-[#333333] border-t-white" />
+          <p className="text-sm text-[#888888]">Cargando jugadores...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-black">
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-6 mb-8">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-            <div>
-              <h1 className="text-2xl md:text-3xl font-bold text-white mb-2">
-                Bingo
-              </h1>
-              <p className="text-white/70">
-                Coloca a los jugadores en las categorías correctas del tablero
-              </p>
-            </div>
-            
-            <GameStats
-              score={score}
-              correctPlacements={correctPlacements}
-              wrongPlacements={wrongPlacements}
-              timeLeft={timeLeft}
-              showTimer={gameStarted && !gameFinished}
-            />
+    <div className="min-h-screen bg-black px-4 py-10 text-[#ededed] sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[#1f1f1f] pb-6 lg:flex-row lg:items-end">
+          <div>
+            <Link
+              href="/"
+              className="mb-3 inline-flex items-center gap-1.5 text-xs text-[#888888] hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Volver
+            </Link>
+            <h1 className="text-2xl font-semibold tracking-tight text-[#ededed] sm:text-3xl">
+              Futbol Bingo
+            </h1>
+            <p className="mt-1 text-sm text-[#888888]">
+              Ubicá cada jugador en la categoría correcta antes de que termine el reloj.
+            </p>
           </div>
+
+          <GameStats
+            score={score}
+            correctPlacements={correctPlacements}
+            wrongPlacements={wrongPlacements}
+            timeLeft={timeLeft}
+            showTimer={gameStarted && !gameFinished}
+          />
         </div>
 
         {!gameStarted ? (
@@ -77,10 +82,10 @@ const BingoGame: React.FC = () => {
             wrongPlacements={wrongPlacements}
             gameErrors={gameErrors}
             onRestart={startGame}
-            onGoHome={() => window.location.href = '/'}
+            onGoHome={() => router.push('/')}
           />
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <div className="xl:col-span-1">
               {currentPlayer && (
                 <CurrentPlayer
