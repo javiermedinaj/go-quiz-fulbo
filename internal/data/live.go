@@ -44,13 +44,32 @@ type GoalEvent struct {
 	Minute string `json:"minute"`
 }
 
+type MatchStat struct {
+	Name        string    `json:"name"`
+	HomeValue   string    `json:"homeValue"`
+	AwayValue   string    `json:"awayValue"`
+	HomePercent float64   `json:"homePercent"`
+	AwayPercent float64   `json:"awayPercent"`
+}
+
+type LineupPlayer struct {
+	Number    int    `json:"number"`
+	Name      string `json:"name"`
+	ShortName string `json:"shortName"`
+	Position  string `json:"position"`
+	IsCaptain bool   `json:"isCaptain"`
+}
+
 type HighlightResult struct {
-	VideoID   string      `json:"videoId"`
-	EmbedURL  string      `json:"embedUrl"`
-	WatchURL  string      `json:"watchUrl"`
-	HomeGoals []GoalEvent `json:"homeGoals"`
-	AwayGoals []GoalEvent `json:"awayGoals"`
-	Found     bool        `json:"found"`
+	VideoID    string         `json:"videoId"`
+	EmbedURL   string         `json:"embedUrl"`
+	WatchURL   string         `json:"watchUrl"`
+	HomeGoals  []GoalEvent    `json:"homeGoals"`
+	AwayGoals  []GoalEvent    `json:"awayGoals"`
+	Stats      []MatchStat    `json:"stats"`
+	HomeLineup []LineupPlayer `json:"homeLineup"`
+	AwayLineup []LineupPlayer `json:"awayLineup"`
+	Found      bool           `json:"found"`
 }
 
 type LiveLeague struct {
@@ -113,7 +132,14 @@ func FetchMatchHighlight(slug, id string) HighlightResult {
 		return HighlightResult{Found: false}
 	}
 
-	res := HighlightResult{Found: false, HomeGoals: []GoalEvent{}, AwayGoals: []GoalEvent{}}
+	res := HighlightResult{
+		Found:      false,
+		HomeGoals:  []GoalEvent{},
+		AwayGoals:  []GoalEvent{},
+		Stats:      []MatchStat{},
+		HomeLineup: []LineupPlayer{},
+		AwayLineup: []LineupPlayer{},
+	}
 
 	if m := videoIDRe.FindSubmatch(body); len(m) >= 2 {
 		vid := string(m[1])
@@ -136,28 +162,85 @@ func FetchMatchHighlight(slug, id string) HighlightResult {
 									TimeToDisplay string `json:"time_to_display"`
 								} `json:"goals"`
 							} `json:"teams"`
+							Statistics []struct {
+								Name        string    `json:"name"`
+								Values      []string  `json:"values"`
+								Percentages []float64 `json:"percentages"`
+							} `json:"statistics"`
+							Players struct {
+								Lineups struct {
+									Teams []struct {
+										Starting []struct {
+											JerseyNum       int    `json:"jersey_num"`
+											Name            string `json:"name"`
+											PlayerShortName string `json:"player_short_name"`
+											Position        string `json:"position"`
+											IsCaptain       bool   `json:"is_captain"`
+										} `json:"starting"`
+									} `json:"teams"`
+								} `json:"lineups"`
+							} `json:"players"`
 						} `json:"game"`
 					} `json:"initialData"`
 				} `json:"pageProps"`
 			} `json:"props"`
 		}
-		if json.Unmarshal(ndm[1], &gnd) == nil && len(gnd.Props.PageProps.InitialData.Game.Teams) >= 2 {
-			for _, g := range gnd.Props.PageProps.InitialData.Game.Teams[0].Goals {
-				name := g.PlayerSname
-				if name == "" {
-					name = g.PlayerName
+		if json.Unmarshal(ndm[1], &gnd) == nil {
+			game := gnd.Props.PageProps.InitialData.Game
+			if len(game.Teams) >= 2 {
+				for _, g := range game.Teams[0].Goals {
+					name := g.PlayerSname
+					if name == "" {
+						name = g.PlayerName
+					}
+					if name != "" {
+						res.HomeGoals = append(res.HomeGoals, GoalEvent{Player: name, Minute: g.TimeToDisplay})
+					}
 				}
-				if name != "" {
-					res.HomeGoals = append(res.HomeGoals, GoalEvent{Player: name, Minute: g.TimeToDisplay})
+				for _, g := range game.Teams[1].Goals {
+					name := g.PlayerSname
+					if name == "" {
+						name = g.PlayerName
+					}
+					if name != "" {
+						res.AwayGoals = append(res.AwayGoals, GoalEvent{Player: name, Minute: g.TimeToDisplay})
+					}
 				}
 			}
-			for _, g := range gnd.Props.PageProps.InitialData.Game.Teams[1].Goals {
-				name := g.PlayerSname
-				if name == "" {
-					name = g.PlayerName
+			for _, st := range game.Statistics {
+				if len(st.Values) < 2 {
+					continue
 				}
-				if name != "" {
-					res.AwayGoals = append(res.AwayGoals, GoalEvent{Player: name, Minute: g.TimeToDisplay})
+				hp, ap := 0.5, 0.5
+				if len(st.Percentages) >= 2 {
+					hp, ap = st.Percentages[0], st.Percentages[1]
+				}
+				res.Stats = append(res.Stats, MatchStat{
+					Name:        st.Name,
+					HomeValue:   st.Values[0],
+					AwayValue:   st.Values[1],
+					HomePercent: hp,
+					AwayPercent: ap,
+				})
+			}
+			if len(game.Players.Lineups.Teams) >= 2 {
+				for _, p := range game.Players.Lineups.Teams[0].Starting {
+					res.HomeLineup = append(res.HomeLineup, LineupPlayer{
+						Number:    p.JerseyNum,
+						Name:      p.Name,
+						ShortName: p.PlayerShortName,
+						Position:  p.Position,
+						IsCaptain: p.IsCaptain,
+					})
+				}
+				for _, p := range game.Players.Lineups.Teams[1].Starting {
+					res.AwayLineup = append(res.AwayLineup, LineupPlayer{
+						Number:    p.JerseyNum,
+						Name:      p.Name,
+						ShortName: p.PlayerShortName,
+						Position:  p.Position,
+						IsCaptain: p.IsCaptain,
+					})
 				}
 			}
 		}

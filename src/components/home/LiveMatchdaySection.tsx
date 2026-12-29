@@ -48,12 +48,31 @@ interface GoalEvent {
   minute: string;
 }
 
+interface MatchStat {
+  name: string;
+  homeValue: string;
+  awayValue: string;
+  homePercent: number;
+  awayPercent: number;
+}
+
+interface LineupPlayer {
+  number: number;
+  name: string;
+  shortName: string;
+  position: string;
+  isCaptain: boolean;
+}
+
 interface HighlightInfo {
   loading: boolean;
   embedUrl?: string;
   found?: boolean;
   homeGoals?: GoalEvent[];
   awayGoals?: GoalEvent[];
+  stats?: MatchStat[];
+  homeLineup?: LineupPlayer[];
+  awayLineup?: LineupPlayer[];
 }
 
 const BIG_LEAGUE_LINKS = [
@@ -111,7 +130,10 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [loadingTransfers, setLoadingTransfers] = useState(true);
   const [loadingRumors, setLoadingRumors] = useState(true);
-  const [matchDay, setMatchDay] = useState<'ayer' | 'hoy' | 'manana'>('ayer');
+  const [matchDay, setMatchDay] = useState<'ayer' | 'hoy' | 'manana'>('hoy');
+  const [didFallbackCheck, setDidFallbackCheck] = useState(false);
+  const [openStatsId, setOpenStatsId] = useState<string | null>(null);
+  const [statsTab, setStatsTab] = useState<'stats' | 'lineup'>('stats');
   const [highlightMap, setHighlightMap] = useState<Record<string, HighlightInfo>>({});
   const [lastUpdate, setLastUpdate] = useState<string>('');
   const [selectedLeague, setSelectedLeague] = useState<string | null>(null);
@@ -205,13 +227,16 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
             embedUrl: d?.embedUrl,
             homeGoals: d?.homeGoals || [],
             awayGoals: d?.awayGoals || [],
+            stats: d?.stats || [],
+            homeLineup: d?.homeLineup || [],
+            awayLineup: d?.awayLineup || [],
           },
         }));
       })
       .catch(() => {
         setHighlightMap((prev) => ({
           ...prev,
-          [m.id]: { loading: false, found: false, homeGoals: [], awayGoals: [] },
+          [m.id]: { loading: false, found: false, homeGoals: [], awayGoals: [], stats: [], homeLineup: [], awayLineup: [] },
         }));
       });
   };
@@ -224,9 +249,10 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
         const d = await r.json();
         const loadedLeagues: LiveLeague[] = d.leagues || [];
 
-        // If default day has no matches (e.g., off-day), auto-fallback to hoy -> manana
-        if (allowFallback && loadedLeagues.length === 0) {
-          for (const fallbackDay of ['hoy', 'manana'] as const) {
+        // Only auto-fallback ONCE on initial mount if Hoy is genuinely empty (never hijack user clicks).
+        if (allowFallback && !didFallbackCheck && loadedLeagues.length === 0) {
+          setDidFallbackCheck(true);
+          for (const fallbackDay of ['ayer', 'manana'] as const) {
             if (fallbackDay === day) continue;
             const fr = await fetch(`/api/matches/today?day=${fallbackDay}`);
             if (!fr.ok) continue;
@@ -239,15 +265,16 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
             }
           }
         }
+        if (allowFallback && !didFallbackCheck) setDidFallbackCheck(true);
 
         setLeagues(loadedLeagues);
         setLastUpdate(new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }));
-        // Auto-fetch goals + video embed for finished matches (capped to first 6 for speed)
-        const finished = loadedLeagues
+        // Auto-fetch goals, stats, lineups & video embed for finished/live matches
+        const interesting = loadedLeagues
           .flatMap((lg) => lg.matches)
-          .filter((m) => m.statusEnum === 3)
+          .filter((m) => m.statusEnum === 3 || m.statusEnum === 2)
           .slice(0, compact ? 3 : 8);
-        finished.forEach((m) => fetchMatchDetails(m));
+        interesting.forEach((m) => fetchMatchDetails(m));
       }
     } finally {
       setLoadingMatches(false);
@@ -255,7 +282,7 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
   };
 
   useEffect(() => {
-    loadMatches(matchDay, true);
+    loadMatches(matchDay, !didFallbackCheck && matchDay === 'hoy');
     if (matchDay === 'hoy') {
       const interval = setInterval(() => loadMatches('hoy', false), 60_000);
       return () => clearInterval(interval);
@@ -719,6 +746,23 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                             </div>
 
                             <div className="flex items-center gap-3">
+                              {(m.statusEnum === 3 || m.statusEnum === 2) &&
+                                ((highlightMap[m.id]?.stats?.length ?? 0) > 0 || (highlightMap[m.id]?.homeLineup?.length ?? 0) > 0) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (openStatsId === m.id) {
+                                        setOpenStatsId(null);
+                                      } else {
+                                        setOpenStatsId(m.id);
+                                        setStatsTab((highlightMap[m.id]?.stats?.length ?? 0) > 0 ? 'stats' : 'lineup');
+                                      }
+                                    }}
+                                    className="font-medium text-[#a1a1a1] transition-colors hover:text-white"
+                                  >
+                                    {openStatsId === m.id ? 'Ocultar stats' : 'Stats y formación'}
+                                  </button>
+                                )}
                               {m.statusEnum === 3 && !highlightMap[m.id] && (
                                 <button
                                   type="button"
@@ -740,6 +784,79 @@ export default function LiveMatchdaySection({ compact = false }: { compact?: boo
                               </a>
                             </div>
                           </div>
+
+                          {/* Panel inline de Estadísticas y Formación */}
+                          {openStatsId === m.id && highlightMap[m.id] && (
+                            <div className="mt-2.5 overflow-hidden rounded-md border border-[#222222] bg-[#070707]">
+                              <div className="flex items-center gap-1 border-b border-[#1a1a1a] bg-[#0d0d0d] px-3 py-1.5 text-[11px]">
+                                <button
+                                  type="button"
+                                  onClick={() => setStatsTab('stats')}
+                                  className={`rounded px-2 py-0.5 font-medium ${statsTab === 'stats' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888]'}`}
+                                >
+                                  Estadísticas
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setStatsTab('lineup')}
+                                  className={`rounded px-2 py-0.5 font-medium ${statsTab === 'lineup' ? 'bg-[#1f1f1f] text-white' : 'text-[#888888]'}`}
+                                >
+                                  Alineaciones
+                                </button>
+                              </div>
+
+                              {statsTab === 'stats' ? (
+                                <div className="space-y-2.5 p-3 text-[11px]">
+                                  {(highlightMap[m.id].stats || []).length === 0 ? (
+                                    <div className="text-center text-[#666666]">Sin estadísticas disponibles.</div>
+                                  ) : (
+                                    highlightMap[m.id].stats!.slice(0, 8).map((st) => (
+                                      <div key={st.name}>
+                                        <div className="mb-1 flex items-center justify-between font-mono tabular-nums">
+                                          <span className="text-[#ededed]">{st.homeValue}</span>
+                                          <span className="font-sans text-[#888888]">{st.name}</span>
+                                          <span className="text-[#ededed]">{st.awayValue}</span>
+                                        </div>
+                                        <div className="flex h-1 overflow-hidden rounded-full bg-[#1a1a1a]">
+                                          <div
+                                            className="h-full bg-[#ededed]"
+                                            style={{ width: `${Math.round(st.homePercent * 100)}%` }}
+                                          />
+                                          <div
+                                            className="h-full bg-[#22c55e]"
+                                            style={{ width: `${Math.round(st.awayPercent * 100)}%` }}
+                                          />
+                                        </div>
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-2 gap-3 p-3 text-[11px]">
+                                  <div className="space-y-1">
+                                    <div className="mb-1.5 font-mono text-[10px] uppercase text-[#666666]">{m.homeShort || m.homeName}</div>
+                                    {(highlightMap[m.id].homeLineup || []).map((p) => (
+                                      <div key={`hl-${p.number}-${p.name}`} className="flex items-center gap-1.5 text-[#d4d4d4]">
+                                        <span className="w-5 font-mono tabular-nums text-[#666666]">{p.number}</span>
+                                        <span className="truncate">{p.shortName || p.name}</span>
+                                        {p.isCaptain && <span className="font-mono text-[9px] text-[#f59e0b]">C</span>}
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <div className="space-y-1 border-l border-[#1a1a1a] pl-3">
+                                    <div className="mb-1.5 font-mono text-[10px] uppercase text-[#666666]">{m.awayShort || m.awayName}</div>
+                                    {(highlightMap[m.id].awayLineup || []).map((p) => (
+                                      <div key={`al-${p.number}-${p.name}`} className="flex items-center gap-1.5 text-[#d4d4d4]">
+                                        <span className="w-5 font-mono tabular-nums text-[#666666]">{p.number}</span>
+                                        <span className="truncate">{p.shortName || p.name}</span>
+                                        {p.isCaptain && <span className="font-mono text-[9px] text-[#f59e0b]">C</span>}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
 
                           {/* Goles siempre visibles para partidos finalizados */}
                           {m.statusEnum === 3 && highlightMap[m.id] && !highlightMap[m.id].loading && (
