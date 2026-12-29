@@ -8,13 +8,14 @@ import { Menu, X } from 'lucide-react';
 const menuItems = [
   { href: '/', label: 'Inicio' },
   { href: '/partidos', label: 'Partidos', live: true },
-  { href: '/bingo-game', label: 'Bingo' },
-  { href: '/nationality-quiz', label: 'Nacionalidad' },
-  { href: '/age-quiz', label: 'Edades' },
-  { href: '/stats-quiz', label: 'Estadísticas' },
-  { href: '/questions', label: 'Preguntas' },
-  { href: '/b2b-game', label: 'Box2Box' },
-  { href: '/missing-11', label: 'Missing 11' },
+  // Modos de juego pausados temporalmente (no borrados)
+  // { href: '/bingo-game', label: 'Bingo' },
+  // { href: '/nationality-quiz', label: 'Nacionalidad' },
+  // { href: '/age-quiz', label: 'Edades' },
+  // { href: '/stats-quiz', label: 'Estadísticas' },
+  // { href: '/questions', label: 'Preguntas' },
+  // { href: '/b2b-game', label: 'Box2Box' },
+  // { href: '/missing-11', label: 'Missing 11' },
 ];
 
 export function Header() {

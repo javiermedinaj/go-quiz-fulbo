@@ -1,7 +1,7 @@
 import HeroSection from '@/components/home/HeroSection';
 import LiveMatchdaySection from '@/components/home/LiveMatchdaySection';
 import NewsSection from '@/components/home/NewsSection';
-import QuizGrid from '@/components/home/QuizGrid';
+// import QuizGrid from '@/components/home/QuizGrid';
 
 export default function HomePage() {
   return (
@@ -9,7 +9,8 @@ export default function HomePage() {
       <HeroSection />
       <LiveMatchdaySection compact />
       <NewsSection />
-      <QuizGrid />
+      {/* Modos de juego pausados temporalmente (no borrados) */}
+      {/* <QuizGrid /> */}
     </div>
   );
 }

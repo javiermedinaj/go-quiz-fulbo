@@ -531,7 +531,9 @@ func FetchLiveMatches(day string) (*LiveMatchesResponse, error) {
 		targetURL = "https://www.promiedos.com.ar/ayer"
 	case "manana", "mañana":
 		normDay = "manana"
-		targetURL = "https://www.promiedos.com.ar/manana"
+		art := time.FixedZone("ART", -3*3600)
+		tomorrow := time.Now().In(art).AddDate(0, 0, 1).Format("02-01-2006")
+		targetURL = fmt.Sprintf("https://www.promiedos.com.ar/games/%s", tomorrow)
 	}
 
 	liveMu.RLock()
