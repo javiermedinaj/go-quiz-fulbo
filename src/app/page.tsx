@@ -1,5 +1,6 @@
 import HeroSection from '@/components/home/HeroSection';
 import LiveMatchdaySection from '@/components/home/LiveMatchdaySection';
+import NewsSection from '@/components/home/NewsSection';
 import QuizGrid from '@/components/home/QuizGrid';
 
 export default function HomePage() {
@@ -7,6 +8,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-black">
       <HeroSection />
       <LiveMatchdaySection compact />
+      <NewsSection />
       <QuizGrid />
     </div>
   );
